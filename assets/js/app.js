@@ -135,6 +135,7 @@ if (typeof window !== 'undefined') {
   window.getActiveTabPrimaryButton = getActiveTabPrimaryButton;
   window.triggerActiveTabExecution = triggerActiveTabExecution;
   window.initSpotlightTracking = initSpotlightTracking;
+  window.initVersionBadge = initVersionBadge;
 
 }
 
@@ -380,6 +381,26 @@ export function closeMobileDrawer() {
 }
 
 /**
+ * Syncs the subtle footer version badge from version.json when online.
+ */
+export async function initVersionBadge() {
+  const badge = typeof document !== 'undefined' ? document.getElementById('appVersionBadge') : null;
+  if (!badge || typeof fetch !== 'function') return null;
+  try {
+    const res = await fetch('./version.json', { cache: 'no-cache' });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (data && typeof data.version === 'string' && data.version.trim()) {
+      badge.textContent = `v${data.version.trim()}`;
+      return data.version.trim();
+    }
+  } catch (err) {
+    // Offline fallback: preserve the stamped DOM badge text
+  }
+  return null;
+}
+
+/**
  * Main Application Bootloader
  */
 export async function init() {
@@ -393,6 +414,7 @@ export async function init() {
   initLightbox();
   initConfetti();
   initSpotlightTracking();
+  initVersionBadge();
   setDefaultOutputFilename();
 
   // Initialize individual tool tabs

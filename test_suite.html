@@ -1375,10 +1375,14 @@
           assert(typeof readinessResult === 'object' && readinessResult !== null, 'checkOfflineReadiness returns structured audit telemetry');
           assert(typeof readinessResult.supported === 'boolean', 'checkOfflineReadiness reports CacheStorage capability');
 
-          // 5b: Audit sw.js pre-cache coverage against live application assets
+          // 5b: Audit sw.js pre-cache coverage against live application assets & version.json
+          const versionResponse = await fetch('version.json');
+          const versionData = await versionResponse.json();
+          assert(/^\d{4}\.\d{2}\.\d{2}\.\d{5}$/.test(versionData.version), 'version.json follows CalVer format YYYY.MM.DD.NNNNN');
           const swResponse = await fetch('sw.js');
           const swContent = await swResponse.text();
-          assert(swContent.includes('pdf-tools-v47'), 'Service Worker cache version is bumped to v47');
+          assert(swContent.includes('pdf-tools-' + versionData.version), 'Service Worker cache version matches version.json (' + versionData.version + ')');
+          assert(swContent.includes('./version.json'), 'Service Worker precaches version.json');
           assert(swContent.includes('bundle.min.css'), 'Compiled production CSS bundle is precached');
           assert(swContent.includes('spotlight.js'), 'Modern SaaS spotlight tracking script is precached in Service Worker');
           assert(swContent.includes('pdf-lib.min.js') && swContent.includes('pdf.min.js'), 'Heavy client-side PDF engines are precached for 100% offline usage');
@@ -1768,9 +1772,10 @@
           assert(testCtaBtn.classList.contains('btn-cta'), 'CTA button with shimmer sweep instantiated successfully');
           testCtaBtn.remove();
 
-          // 6. Service Worker v47 & Spotlight Pre-cache Verification
-          assert(swContent.includes('pdf-tools-v47'), 'Service Worker cache is bumped to v47');
+          // 6. Service Worker CalVer & Spotlight Pre-cache Verification
+          assert(swContent.includes('pdf-tools-' + versionData.version), 'Service Worker cache matches CalVer version ' + versionData.version);
           assert(swContent.includes('./assets/js/core/spotlight.js'), 'Service Worker precaches spotlight.js module');
+          assert(typeof window.initVersionBadge === 'function', 'initVersionBadge helper is exported on window');
         }
 
         const msg = 'ALL_TESTS_COMPLETED_SUCCESSFULLY (' + results.length + ' assertions passed)';

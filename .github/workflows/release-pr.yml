@@ -1,0 +1,104 @@
+name: Release PR
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types:
+      - completed
+    branches:
+      - dev
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: release-pr
+  cancel-in-progress: false
+
+jobs:
+  prepare-release-pr:
+    name: Prepare Release PR to main
+    runs-on: ubuntu-latest
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'dev')
+    steps:
+      - name: Checkout dev with full history
+        uses: actions/checkout@v4
+        with:
+          ref: dev
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check if dev has changes ahead of main
+        id: diff_check
+        run: |
+          git fetch origin main
+          AHEAD_COUNT=$(git rev-list --count origin/main..HEAD)
+          echo "ahead_count=$AHEAD_COUNT" >> "$GITHUB_OUTPUT"
+          echo "dev is ahead of origin/main by $AHEAD_COUNT commit(s)"
+
+      - name: Create or update release/dev-to-main branch and PR
+        if: steps.diff_check.outputs.ahead_count != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git checkout -B release/dev-to-main
+          # Keep dev's code while ensuring main's history merges cleanly with zero conflicts
+          git merge origin/main -X ours --no-edit -m "chore(release): sync main history into release branch"
+
+          python3 scripts/bump_version.py --run-number "$RUN_NUMBER" --github-output "$GITHUB_OUTPUT"
+          VERSION=$(python3 -c 'import json; print(json.load(open("version.json"))["version"])')
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+          git add version.json sw.js index.html
+          git commit -m "chore(release): bump version to v${VERSION}"
+          git push --force-with-lease origin release/dev-to-main
+
+          python3 - "$VERSION" <<'PYEOF' > /tmp/pr_body.md
+import subprocess, sys
+version = sys.argv[1]
+log = subprocess.check_output(
+    ["git", "log", "origin/main..origin/dev", "--oneline", "--no-merges"],
+    text=True
+).strip()
+lines = [f"- {line}" for line in log.splitlines() if line.strip()]
+changelog = "\n".join(lines) if lines else "- Sync tested changes from dev"
+print(f"""## Release `v{version}`
+
+Automated promotion PR from `dev` after all CI checks passed.
+
+### Included Changes
+{changelog}
+
+### Release Metadata
+- **CalVer (IST)**: `{version}`
+- **Service Worker Cache**: `pdf-tools-{version}`
+- **Target**: `main` (live GitHub Pages)
+""")
+PYEOF
+
+          EXISTING_PR=$(gh pr list --base main --head release/dev-to-main --state open --json number --jq '.[0].number')
+          if [ -n "$EXISTING_PR" ]; then
+            gh pr edit "$EXISTING_PR" --title "Release v${VERSION} (dev -> main)" --body-file /tmp/pr_body.md
+          else
+            gh pr create \
+              --base main \
+              --head release/dev-to-main \
+              --title "Release v${VERSION} (dev -> main)" \
+              --body-file /tmp/pr_body.md
+          fi
+
+          # Trigger CI check directly on the bumped release/dev-to-main commit
+          gh workflow run ci.yml --ref release/dev-to-main
