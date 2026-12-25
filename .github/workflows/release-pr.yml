@@ -66,28 +66,7 @@ jobs:
           git commit -m "chore(release): bump version to v${VERSION}"
           git push --force-with-lease origin release/dev-to-main
 
-          python3 - "$VERSION" <<'PYEOF' > /tmp/pr_body.md
-import subprocess, sys
-version = sys.argv[1]
-log = subprocess.check_output(
-    ["git", "log", "origin/main..origin/dev", "--oneline", "--no-merges"],
-    text=True
-).strip()
-lines = [f"- {line}" for line in log.splitlines() if line.strip()]
-changelog = "\n".join(lines) if lines else "- Sync tested changes from dev"
-print(f"""## Release `v{version}`
-
-Automated promotion PR from `dev` after all CI checks passed.
-
-### Included Changes
-{changelog}
-
-### Release Metadata
-- **CalVer (IST)**: `{version}`
-- **Service Worker Cache**: `pdf-tools-{version}`
-- **Target**: `main` (live GitHub Pages)
-""")
-PYEOF
+          python3 scripts/release_pr_body.py "$VERSION" > /tmp/pr_body.md
 
           EXISTING_PR=$(gh pr list --base main --head release/dev-to-main --state open --json number --jq '.[0].number')
           if [ -n "$EXISTING_PR" ]; then
