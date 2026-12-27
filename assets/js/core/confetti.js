@@ -89,7 +89,11 @@ export function triggerSuccessBurst(options = {}) {
   canvas.width = window.innerWidth;
   canvas.height = window.innerHeight;
 
-  const count = options.particleCount || 55;
+  const isConstrainedMobile = typeof window.getDeviceProfile === 'function'
+    ? window.getDeviceProfile().isConstrainedMobile
+    : (window.innerWidth <= 768);
+  const baseCount = options.particleCount || 55;
+  const count = isConstrainedMobile ? Math.max(16, Math.round(baseCount * 0.5)) : baseCount;
   const colors = options.colors || DEFAULT_COLORS;
 
   // Spawn confetti particles
@@ -159,6 +163,8 @@ function renderLoop() {
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
+  const useShadowGlow = !(typeof window !== 'undefined' && typeof window.getDeviceProfile === 'function' && window.getDeviceProfile().isConstrainedMobile);
+
   // 1. Render Glow Rings
   for (let i = glowRings.length - 1; i >= 0; i--) {
     const ring = glowRings[i];
@@ -176,8 +182,10 @@ function renderLoop() {
     ctx.strokeStyle = ring.color;
     ctx.globalAlpha = Math.max(0, ring.opacity);
     ctx.lineWidth = 3;
-    ctx.shadowBlur = 16;
-    ctx.shadowColor = ring.color;
+    if (useShadowGlow) {
+      ctx.shadowBlur = 16;
+      ctx.shadowColor = ring.color;
+    }
     ctx.stroke();
     ctx.restore();
   }

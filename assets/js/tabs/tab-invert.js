@@ -15,6 +15,33 @@ import {
 } from '../core/utils.js';
 import { isValidPdfFile } from '../core/validators.js';
 import { ensureAllPdfEngines, ensurePdfJsLoaded } from '../core/engine-loader.js';
+import { getDeviceProfile } from '../core/device-profile.js';
+
+function safeDestroyPdfProxy(doc) {
+  if (doc && typeof doc.destroy === 'function') {
+    doc.destroy().catch(() => {});
+  }
+}
+
+export function releaseInvertMemory() {
+  safeDestroyPdfProxy(invertState.pdfDoc);
+  invertState.pdfDoc = null;
+  invertState.originalCanvasCache = null;
+  invertState.activeRenderId++;
+
+  if (elements.invertOriginalCanvas) {
+    elements.invertOriginalCanvas.width = 0;
+    elements.invertOriginalCanvas.height = 0;
+  }
+  if (elements.invertPreviewCanvas) {
+    elements.invertPreviewCanvas.width = 0;
+    elements.invertPreviewCanvas.height = 0;
+  }
+  if (elements.invertDisplayCanvas) {
+    elements.invertDisplayCanvas.width = 0;
+    elements.invertDisplayCanvas.height = 0;
+  }
+}
 
 export async function handleInvertFileSelected(file) {
   if (!file) return;
@@ -36,10 +63,8 @@ export async function handleInvertFileSelected(file) {
     if (elements.invertWorkspace) elements.invertWorkspace.classList.remove('hidden');
     if (elements.invertResultCard) elements.invertResultCard.classList.add('hidden');
 
-    if (invertState.pdfDoc) {
-      invertState.pdfDoc.destroy().catch(() => {});
-      invertState.pdfDoc = null;
-    }
+    releaseInvertMemory();
+
     const arrayBuffer = await file.arrayBuffer();
     invertState.file = file;
     invertState.arrayBuffer = arrayBuffer;
@@ -48,12 +73,22 @@ export async function handleInvertFileSelected(file) {
     if (elements.invertOutputFilename) elements.invertOutputFilename.value = `${baseName}_inverted.pdf`;
 
     await ensureAllPdfEngines().catch(() => {});
-    if (!window.PDFLib) {
-      throw new Error('PDF-Lib engine could not be loaded.');
+    if (window.pdfjsLib) {
+      let pdfjsDoc = null;
+      try {
+        const bufferCopy = new Uint8Array(arrayBuffer.slice(0));
+        pdfjsDoc = await pdfjsLib.getDocument({ data: bufferCopy }).promise;
+        invertState.totalPages = pdfjsDoc.numPages;
+      } finally {
+        safeDestroyPdfProxy(pdfjsDoc);
+      }
+    } else if (window.PDFLib) {
+      const doc = await PDFLib.PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
+      invertState.totalPages = doc.getPageCount();
+    } else {
+      throw new Error('PDF engines could not be loaded.');
     }
-    const doc = await PDFLib.PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
-    invertState.pdfDoc = doc;
-    invertState.totalPages = doc.getPageCount();
+
     if (elements.invertFileSubtext) {
       elements.invertFileSubtext.textContent = `${invertState.totalPages} pages • ${formatBytes(file.size)}`;
     }
@@ -75,29 +110,12 @@ export async function handleInvertFileSelected(file) {
 }
 
 export function resetInvertWorkspace() {
-  if (invertState.pdfDoc) {
-    invertState.pdfDoc.destroy().catch(() => {});
-  }
+  releaseInvertMemory();
   invertState.file = null;
   invertState.arrayBuffer = null;
-  invertState.pdfDoc = null;
   invertState.totalPages = 0;
   invertState.previewPageNum = 1;
-  invertState.originalCanvasCache = null;
   invertState.isCancelled = false;
-
-  if (elements.invertOriginalCanvas) {
-    elements.invertOriginalCanvas.width = 0;
-    elements.invertOriginalCanvas.height = 0;
-  }
-  if (elements.invertPreviewCanvas) {
-    elements.invertPreviewCanvas.width = 0;
-    elements.invertPreviewCanvas.height = 0;
-  }
-  if (elements.invertDisplayCanvas) {
-    elements.invertDisplayCanvas.width = 0;
-    elements.invertDisplayCanvas.height = 0;
-  }
 
   if (invertState.outputUrl) {
     URL.revokeObjectURL(invertState.outputUrl);
@@ -227,10 +245,11 @@ export async function renderInvertComparisonPreview() {
   if (elements.invertOriginalSpinner) elements.invertOriginalSpinner.classList.remove('hidden');
   if (elements.invertPreviewSpinner) elements.invertPreviewSpinner.classList.remove('hidden');
 
+  let pdf = null;
   try {
     const bufferClone = new Uint8Array(invertState.arrayBuffer.slice(0));
     const loadingTask = pdfjsLib.getDocument({ data: bufferClone });
-    const pdf = await loadingTask.promise;
+    pdf = await loadingTask.promise;
     if (renderId !== invertState.activeRenderId) return;
 
     const pageNum = Math.max(1, Math.min(invertState.previewPageNum, pdf.numPages));
@@ -260,6 +279,7 @@ export async function renderInvertComparisonPreview() {
       console.error('Error rendering comparison preview:', err);
     }
   } finally {
+    safeDestroyPdfProxy(pdf);
     if (renderId === invertState.activeRenderId) {
       if (elements.invertOriginalSpinner) elements.invertOriginalSpinner.classList.add('hidden');
       if (elements.invertPreviewSpinner) elements.invertPreviewSpinner.classList.add('hidden');
@@ -278,23 +298,26 @@ export async function updateInvertedPreviewCanvas() {
   const currentRenderId = invertState.activeRenderId;
 
   let workerSuccess = false;
-  if (appWorkerPool && appWorkerPool.isAvailable) {
+  if (appWorkerPool) {
     try {
-      const bufferCopy = invertState.originalCanvasCache.data.buffer.slice(0);
-      const res = await appWorkerPool.runTask('invert', {
-        buffer: bufferCopy,
-        width,
-        height,
-        mode: invertState.mode,
-        returnJpeg: false
-      }, [bufferCopy]);
+      const ready = await appWorkerPool.init();
+      if (ready && currentRenderId === invertState.activeRenderId) {
+        const bufferCopy = invertState.originalCanvasCache.data.buffer.slice(0);
+        const res = await appWorkerPool.runTask('invert', {
+          buffer: bufferCopy,
+          width,
+          height,
+          mode: invertState.mode,
+          returnJpeg: false
+        }, [bufferCopy]);
 
-      if (currentRenderId === invertState.activeRenderId && res && res.buffer) {
-        const invData = new ImageData(new Uint8ClampedArray(res.buffer), width, height);
-        prevCtx.putImageData(invData, 0, 0);
-        if (elements.invertPreviewSpinner) elements.invertPreviewSpinner.classList.add('hidden');
-        refreshInvertDisplay();
-        workerSuccess = true;
+        if (currentRenderId === invertState.activeRenderId && res && res.buffer) {
+          const invData = new ImageData(new Uint8ClampedArray(res.buffer), width, height);
+          prevCtx.putImageData(invData, 0, 0);
+          if (elements.invertPreviewSpinner) elements.invertPreviewSpinner.classList.add('hidden');
+          refreshInvertDisplay();
+          workerSuccess = true;
+        }
       }
     } catch (err) {
       // Fallback to main thread
@@ -395,6 +418,17 @@ export async function executeInvertPdf() {
     if (invertState.quality === 'ultra') scaleMultiplier = 3.0;
     else if (invertState.quality === 'standard') scaleMultiplier = 1.5;
 
+    const deviceProfile = getDeviceProfile();
+    if (scaleMultiplier > deviceProfile.maxInvertScale) {
+      scaleMultiplier = deviceProfile.maxInvertScale;
+      if (typeof showToast === 'function') {
+        showToast('Optimized render DPI to 2.0x for mobile memory safety.', 'info');
+      }
+    }
+
+    // Release preview pixel cache before starting full document export
+    invertState.originalCanvasCache = null;
+
     setInvertProgress(12, 'Loading source pages...');
     const srcDoc = await PDFDocument.load(invertState.arrayBuffer, { ignoreEncryption: true });
     if (invertState.isCancelled) throw new Error('OPERATION_CANCELLED');
@@ -402,83 +436,96 @@ export async function executeInvertPdf() {
     const outDoc = await PDFDocument.create();
 
     const bufferClone = new Uint8Array(invertState.arrayBuffer.slice(0));
-    const pdfjsDoc = await pdfjsLib.getDocument({ data: bufferClone }).promise;
+    let pdfjsDoc = await pdfjsLib.getDocument({ data: bufferClone }).promise;
 
-    for (let pageIdx = 0; pageIdx < totalPages; pageIdx++) {
-      if (invertState.isCancelled) throw new Error('OPERATION_CANCELLED');
+    const canvasToJpegBytes = async (canvas, quality = 0.92) => {
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+      if (!blob) throw new Error('Failed to encode inverted page image');
+      return new Uint8Array(await blob.arrayBuffer());
+    };
 
-      const pageNum = pageIdx + 1;
-      const stepProgress = Math.round(15 + (pageIdx / totalPages) * 75);
-      setInvertProgress(stepProgress, `Inverting page ${pageNum} of ${totalPages}...`);
+    try {
+      const workerReady = appWorkerPool ? await appWorkerPool.init().catch(() => false) : false;
 
-      const srcPage = srcDoc.getPage(pageIdx);
-      const { width: origWidth, height: origHeight } = srcPage.getSize();
-
-      if (pagesToInvertSet.has(pageNum)) {
-        const pdfjsPage = await pdfjsDoc.getPage(pageNum);
-        const viewport = pdfjsPage.getViewport({ scale: scaleMultiplier });
-
-        offCanvas.width = viewport.width;
-        offCanvas.height = viewport.height;
-        offCtx.fillStyle = '#ffffff';
-        offCtx.fillRect(0, 0, viewport.width, viewport.height);
-
-        await pdfjsPage.render({ canvasContext: offCtx, viewport }).promise;
+      for (let pageIdx = 0; pageIdx < totalPages; pageIdx++) {
         if (invertState.isCancelled) throw new Error('OPERATION_CANCELLED');
 
-        const imgData = offCtx.getImageData(0, 0, viewport.width, viewport.height);
-        let embeddedImage = null;
+        const pageNum = pageIdx + 1;
+        const stepProgress = Math.round(15 + (pageIdx / totalPages) * 75);
+        setInvertProgress(stepProgress, `Inverting page ${pageNum} of ${totalPages}...`);
 
-        if (appWorkerPool && appWorkerPool.isAvailable) {
-          try {
-            const bufferCopy = imgData.data.buffer.slice(0);
-            const res = await appWorkerPool.runTask('invert', {
-              buffer: bufferCopy,
-              width: viewport.width,
-              height: viewport.height,
-              mode: invertState.mode,
-              returnJpeg: appWorkerPool.hasOffscreenCanvas !== false,
-              quality: 0.92
-            }, [bufferCopy]);
+        const srcPage = srcDoc.getPage(pageIdx);
+        const { width: origWidth, height: origHeight } = srcPage.getSize();
 
-            if (res && res.jpegBuffer) {
-              const jpegBytes = new Uint8Array(res.jpegBuffer);
-              embeddedImage = await outDoc.embedJpg(jpegBytes);
-            } else if (res && res.buffer) {
-              const invImgData = new ImageData(new Uint8ClampedArray(res.buffer), viewport.width, viewport.height);
-              offCtx.putImageData(invImgData, 0, 0);
-              const jpegDataUrl = offCanvas.toDataURL('image/jpeg', 0.92);
-              const base64Data = jpegDataUrl.split(',')[1];
-              const jpegBytes = Uint8Array.from(atob(base64Data), (c) => c.charCodeAt(0));
-              embeddedImage = await outDoc.embedJpg(jpegBytes);
+        if (pagesToInvertSet.has(pageNum)) {
+          const pdfjsPage = await pdfjsDoc.getPage(pageNum);
+          const viewport = pdfjsPage.getViewport({ scale: scaleMultiplier });
+
+          offCanvas.width = viewport.width;
+          offCanvas.height = viewport.height;
+          offCtx.fillStyle = '#ffffff';
+          offCtx.fillRect(0, 0, viewport.width, viewport.height);
+
+          await pdfjsPage.render({ canvasContext: offCtx, viewport }).promise;
+          if (invertState.isCancelled) throw new Error('OPERATION_CANCELLED');
+
+          let embeddedImage = null;
+
+          if (workerReady && appWorkerPool.isAvailable) {
+            try {
+              const imgData = offCtx.getImageData(0, 0, viewport.width, viewport.height);
+              const rawBuffer = imgData.data.buffer;
+              const res = await appWorkerPool.runTask('invert', {
+                buffer: rawBuffer,
+                width: viewport.width,
+                height: viewport.height,
+                mode: invertState.mode,
+                returnJpeg: appWorkerPool.hasOffscreenCanvas !== false,
+                quality: 0.92
+              }, [rawBuffer]);
+
+              if (res && res.jpegBuffer) {
+                const jpegBytes = new Uint8Array(res.jpegBuffer);
+                embeddedImage = await outDoc.embedJpg(jpegBytes);
+              } else if (res && res.buffer) {
+                const invImgData = new ImageData(new Uint8ClampedArray(res.buffer), viewport.width, viewport.height);
+                offCtx.putImageData(invImgData, 0, 0);
+                const jpegBytes = await canvasToJpegBytes(offCanvas, 0.92);
+                embeddedImage = await outDoc.embedJpg(jpegBytes);
+              }
+            } catch (wErr) {
+              console.warn('[Worker] Invert page task fallback:', wErr);
             }
-          } catch (wErr) {
-            console.warn('[Worker] Invert page task fallback:', wErr);
           }
+
+          if (!embeddedImage) {
+            const fallbackImgData = offCtx.getImageData(0, 0, viewport.width, viewport.height);
+            applyInvertAlgorithm(fallbackImgData, invertState.mode);
+            offCtx.putImageData(fallbackImgData, 0, 0);
+
+            const jpegBytes = await canvasToJpegBytes(offCanvas, 0.92);
+            embeddedImage = await outDoc.embedJpg(jpegBytes);
+          }
+
+          // Reclaim temporary per-page raster surface immediately
+          offCanvas.width = 0;
+          offCanvas.height = 0;
+
+          const outPage = outDoc.addPage([origWidth, origHeight]);
+          outPage.drawImage(embeddedImage, {
+            x: 0,
+            y: 0,
+            width: origWidth,
+            height: origHeight,
+          });
+        } else {
+          const [copiedPage] = await outDoc.copyPages(srcDoc, [pageIdx]);
+          outDoc.addPage(copiedPage);
         }
-
-        if (!embeddedImage) {
-          const fallbackImgData = offCtx.getImageData(0, 0, viewport.width, viewport.height);
-          applyInvertAlgorithm(fallbackImgData, invertState.mode);
-          offCtx.putImageData(fallbackImgData, 0, 0);
-
-          const jpegDataUrl = offCanvas.toDataURL('image/jpeg', 0.92);
-          const base64Data = jpegDataUrl.split(',')[1];
-          const jpegBytes = Uint8Array.from(atob(base64Data), (c) => c.charCodeAt(0));
-
-          embeddedImage = await outDoc.embedJpg(jpegBytes);
-        }
-        const outPage = outDoc.addPage([origWidth, origHeight]);
-        outPage.drawImage(embeddedImage, {
-          x: 0,
-          y: 0,
-          width: origWidth,
-          height: origHeight,
-        });
-      } else {
-        const [copiedPage] = await outDoc.copyPages(srcDoc, [pageIdx]);
-        outDoc.addPage(copiedPage);
       }
+    } finally {
+      safeDestroyPdfProxy(pdfjsDoc);
+      pdfjsDoc = null;
     }
 
     if (invertState.isCancelled) throw new Error('OPERATION_CANCELLED');
@@ -535,7 +582,7 @@ export async function executeInvertPdf() {
 
 function setInvertProgress(percent, text) {
   if (elements.invertProgressBar) elements.invertProgressBar.style.width = `${percent}%`;
-  if (elements.progressPercent) elements.invertProgressPercent.textContent = `${percent}%`;
+  if (elements.invertProgressPercent) elements.invertProgressPercent.textContent = `${percent}%`;
   if (elements.invertProgressText) elements.invertProgressText.textContent = text;
 }
 

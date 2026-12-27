@@ -15,6 +15,28 @@ import {
 import { isValidPdfFile } from '../core/validators.js';
 import { ensureAllPdfEngines, ensurePdfJsLoaded } from '../core/engine-loader.js';
 
+function safeDestroyPdfProxy(doc) {
+  if (doc && typeof doc.destroy === 'function') {
+    doc.destroy().catch(() => {});
+  }
+}
+
+export function releaseCompressMemory() {
+  safeDestroyPdfProxy(compressState.pdfDoc);
+  compressState.pdfDoc = null;
+  compressState.originalCanvasCache = null;
+  compressState.activeRenderId++;
+
+  if (elements.compressOriginalCanvas) {
+    elements.compressOriginalCanvas.width = 0;
+    elements.compressOriginalCanvas.height = 0;
+  }
+  if (elements.compressPreviewCanvas) {
+    elements.compressPreviewCanvas.width = 0;
+    elements.compressPreviewCanvas.height = 0;
+  }
+}
+
 export async function handleCompressFileSelected(file) {
   if (!file) return;
 
@@ -29,6 +51,7 @@ export async function handleCompressFileSelected(file) {
     return;
   }
 
+  let pdfjsDoc = null;
   try {
     const arrayBuffer = await file.arrayBuffer();
 
@@ -36,7 +59,6 @@ export async function handleCompressFileSelected(file) {
     if (!window.pdfjsLib) {
       throw new Error('PDF.js engine could not be loaded.');
     }
-    let pdfjsDoc;
     try {
       const bufferCopy = new Uint8Array(arrayBuffer.slice(0));
       pdfjsDoc = await pdfjsLib.getDocument({ data: bufferCopy }).promise;
@@ -52,6 +74,8 @@ export async function handleCompressFileSelected(file) {
     compressState.arrayBuffer = arrayBuffer;
     compressState.totalPages = pdfjsDoc.numPages;
     compressState.previewPageNum = 1;
+    safeDestroyPdfProxy(pdfjsDoc);
+    pdfjsDoc = null;
 
     if (elements.compressFileName) elements.compressFileName.textContent = file.name;
     if (elements.compressPageCount) elements.compressPageCount.textContent = `${compressState.totalPages} page${compressState.totalPages > 1 ? 's' : ''}`;
@@ -71,30 +95,24 @@ export async function handleCompressFileSelected(file) {
   } catch (err) {
     console.error('Error loading PDF for compression:', err);
     showToast('Failed to load PDF: ' + (err.message || 'Unknown error'), 'error');
+  } finally {
+    safeDestroyPdfProxy(pdfjsDoc);
   }
 }
 
 export function resetCompressWorkspace() {
+  releaseCompressMemory();
   if (compressState.outputUrl) {
     URL.revokeObjectURL(compressState.outputUrl);
     compressState.outputUrl = null;
   }
+  compressState.outputBlob = null;
   compressState.file = null;
   compressState.arrayBuffer = null;
-  compressState.pdfDoc = null;
   compressState.totalPages = 0;
   compressState.previewPageNum = 1;
 
   if (elements.compressFileInput) elements.compressFileInput.value = '';
-
-  if (elements.compressOriginalCanvas) {
-    elements.compressOriginalCanvas.width = 0;
-    elements.compressOriginalCanvas.height = 0;
-  }
-  if (elements.compressPreviewCanvas) {
-    elements.compressPreviewCanvas.width = 0;
-    elements.compressPreviewCanvas.height = 0;
-  }
 
   if (elements.compressWorkspaceSection) elements.compressWorkspaceSection.classList.add('hidden');
   if (elements.compressDropzone && elements.compressDropzone.parentElement) {
@@ -172,10 +190,12 @@ export async function renderCompressComparisonPreview() {
   if (elements.compressPrevPageBtn) elements.compressPrevPageBtn.disabled = compressState.previewPageNum <= 1;
   if (elements.compressNextPageBtn) elements.compressNextPageBtn.disabled = compressState.previewPageNum >= compressState.totalPages;
 
+  let pdfjsDoc = null;
+  let offCanvas = null;
   try {
     await ensurePdfJsLoaded().catch(() => {});
     const bufferCopy = new Uint8Array(compressState.arrayBuffer.slice(0));
-    const pdfjsDoc = await pdfjsLib.getDocument({ data: bufferCopy }).promise;
+    pdfjsDoc = await pdfjsLib.getDocument({ data: bufferCopy }).promise;
 
     if (currentRenderId !== compressState.activeRenderId) return;
 
@@ -220,7 +240,7 @@ export async function renderCompressComparisonPreview() {
         }
 
         const simViewport = page.getViewport({ scale: simScale });
-        const offCanvas = document.createElement('canvas');
+        offCanvas = document.createElement('canvas');
         offCanvas.width = simViewport.width;
         offCanvas.height = simViewport.height;
         const offCtx = offCanvas.getContext('2d');
@@ -230,25 +250,29 @@ export async function renderCompressComparisonPreview() {
         await page.render({ canvasContext: offCtx, viewport: simViewport }).promise;
 
         if (currentRenderId !== compressState.activeRenderId) {
-          offCanvas.width = 0;
-          offCanvas.height = 0;
           return;
         }
 
-        const dataUrl = offCanvas.toDataURL('image/jpeg', simQuality);
-        const img = new Image();
-        img.onload = () => {
-          if (currentRenderId !== compressState.activeRenderId) return;
-          prevCtx.fillStyle = '#ffffff';
-          prevCtx.fillRect(0, 0, elements.compressPreviewCanvas.width, elements.compressPreviewCanvas.height);
-          prevCtx.drawImage(img, 0, 0, elements.compressPreviewCanvas.width, elements.compressPreviewCanvas.height);
-          if (elements.compressPreviewBadgeText) elements.compressPreviewBadgeText.textContent = badgeLabel;
-          if (elements.compressPreviewSpinner) elements.compressPreviewSpinner.classList.add('hidden');
-        };
-        img.src = dataUrl;
-
+        const blob = await new Promise((resolve) => offCanvas.toBlob(resolve, 'image/jpeg', simQuality));
         offCanvas.width = 0;
         offCanvas.height = 0;
+        offCanvas = null;
+
+        if (blob) {
+          const objUrl = URL.createObjectURL(blob);
+          const img = new Image();
+          img.onload = () => {
+            URL.revokeObjectURL(objUrl);
+            if (currentRenderId !== compressState.activeRenderId) return;
+            prevCtx.fillStyle = '#ffffff';
+            prevCtx.fillRect(0, 0, elements.compressPreviewCanvas.width, elements.compressPreviewCanvas.height);
+            prevCtx.drawImage(img, 0, 0, elements.compressPreviewCanvas.width, elements.compressPreviewCanvas.height);
+            if (elements.compressPreviewBadgeText) elements.compressPreviewBadgeText.textContent = badgeLabel;
+            if (elements.compressPreviewSpinner) elements.compressPreviewSpinner.classList.add('hidden');
+          };
+          img.onerror = () => URL.revokeObjectURL(objUrl);
+          img.src = objUrl;
+        }
       }
     }
 
@@ -258,6 +282,11 @@ export async function renderCompressComparisonPreview() {
   } catch (err) {
     console.error('Error rendering compression preview:', err);
   } finally {
+    if (offCanvas) {
+      offCanvas.width = 0;
+      offCanvas.height = 0;
+    }
+    safeDestroyPdfProxy(pdfjsDoc);
     if (currentRenderId === compressState.activeRenderId) {
       if (elements.compressOriginalSpinner) elements.compressOriginalSpinner.classList.add('hidden');
       if (elements.compressPreviewSpinner) elements.compressPreviewSpinner.classList.add('hidden');
@@ -322,63 +351,73 @@ export async function executeCompressPDF() {
       const totalPages = compressState.totalPages;
 
       const bufferClone = new Uint8Array(compressState.arrayBuffer.slice(0));
-      const pdfjsDoc = await pdfjsLib.getDocument({ data: bufferClone }).promise;
+      let pdfjsDoc = await pdfjsLib.getDocument({ data: bufferClone }).promise;
+      try {
+        const workerReady = appWorkerPool ? await appWorkerPool.init().catch(() => false) : false;
 
-      for (let pageIdx = 0; pageIdx < totalPages; pageIdx++) {
-        if (compressState.isCancelled) throw new Error('OPERATION_CANCELLED');
+        for (let pageIdx = 0; pageIdx < totalPages; pageIdx++) {
+          if (compressState.isCancelled) throw new Error('OPERATION_CANCELLED');
 
-        const pageNum = pageIdx + 1;
-        const stepProgress = Math.round(15 + (pageIdx / totalPages) * 75);
-        setCompressProgress(stepProgress, `Compressing page ${pageNum} of ${totalPages}...`);
+          const pageNum = pageIdx + 1;
+          const stepProgress = Math.round(15 + (pageIdx / totalPages) * 75);
+          setCompressProgress(stepProgress, `Compressing page ${pageNum} of ${totalPages}...`);
 
-        const srcPage = srcDoc.getPage(pageIdx);
-        const { width: origWidth, height: origHeight } = srcPage.getSize();
+          const srcPage = srcDoc.getPage(pageIdx);
+          const { width: origWidth, height: origHeight } = srcPage.getSize();
 
-        const pdfjsPage = await pdfjsDoc.getPage(pageNum);
-        const viewport = pdfjsPage.getViewport({ scale: scaleMultiplier });
+          const pdfjsPage = await pdfjsDoc.getPage(pageNum);
+          const viewport = pdfjsPage.getViewport({ scale: scaleMultiplier });
 
-        offCanvas.width = viewport.width;
-        offCanvas.height = viewport.height;
-        offCtx.fillStyle = '#ffffff';
-        offCtx.fillRect(0, 0, viewport.width, viewport.height);
+          offCanvas.width = viewport.width;
+          offCanvas.height = viewport.height;
+          offCtx.fillStyle = '#ffffff';
+          offCtx.fillRect(0, 0, viewport.width, viewport.height);
 
-        await pdfjsPage.render({ canvasContext: offCtx, viewport }).promise;
-        if (compressState.isCancelled) throw new Error('OPERATION_CANCELLED');
+          await pdfjsPage.render({ canvasContext: offCtx, viewport }).promise;
+          if (compressState.isCancelled) throw new Error('OPERATION_CANCELLED');
 
-        let embeddedImage = null;
-        if (appWorkerPool && appWorkerPool.isAvailable && appWorkerPool.hasOffscreenCanvas !== false) {
-          try {
-            const imgData = offCtx.getImageData(0, 0, viewport.width, viewport.height);
-            const bufferCopy = imgData.data.buffer.slice(0);
-            const res = await appWorkerPool.runTask('compress-resample', {
-              buffer: bufferCopy,
-              width: viewport.width,
-              height: viewport.height,
-              quality: jpegQuality
-            }, [bufferCopy]);
+          let embeddedImage = null;
+          if (workerReady && appWorkerPool.isAvailable && appWorkerPool.hasOffscreenCanvas !== false) {
+            try {
+              const imgData = offCtx.getImageData(0, 0, viewport.width, viewport.height);
+              const rawBuffer = imgData.data.buffer;
+              const res = await appWorkerPool.runTask('compress-resample', {
+                buffer: rawBuffer,
+                width: viewport.width,
+                height: viewport.height,
+                quality: jpegQuality
+              }, [rawBuffer]);
 
-            if (res && res.jpegBuffer) {
-              const jpegBytes = new Uint8Array(res.jpegBuffer);
-              embeddedImage = await outDoc.embedJpg(jpegBytes);
+              if (res && res.jpegBuffer) {
+                const jpegBytes = new Uint8Array(res.jpegBuffer);
+                embeddedImage = await outDoc.embedJpg(jpegBytes);
+              }
+            } catch (wErr) {
+              console.warn('[Worker] Compress page task fallback:', wErr);
             }
-          } catch (wErr) {
-            console.warn('[Worker] Compress page task fallback:', wErr);
           }
-        }
 
-        if (!embeddedImage) {
-          const jpegDataUrl = offCanvas.toDataURL('image/jpeg', jpegQuality);
-          const base64Data = jpegDataUrl.split(',')[1];
-          const jpegBytes = Uint8Array.from(atob(base64Data), (c) => c.charCodeAt(0));
-          embeddedImage = await outDoc.embedJpg(jpegBytes);
+          if (!embeddedImage) {
+            const blob = await new Promise((resolve) => offCanvas.toBlob(resolve, 'image/jpeg', jpegQuality));
+            if (!blob) throw new Error('Failed to encode compressed page image');
+            const jpegBytes = new Uint8Array(await blob.arrayBuffer());
+            embeddedImage = await outDoc.embedJpg(jpegBytes);
+          }
+
+          offCanvas.width = 0;
+          offCanvas.height = 0;
+
+          const outPage = outDoc.addPage([origWidth, origHeight]);
+          outPage.drawImage(embeddedImage, {
+            x: 0,
+            y: 0,
+            width: origWidth,
+            height: origHeight,
+          });
         }
-        const outPage = outDoc.addPage([origWidth, origHeight]);
-        outPage.drawImage(embeddedImage, {
-          x: 0,
-          y: 0,
-          width: origWidth,
-          height: origHeight,
-        });
+      } finally {
+        safeDestroyPdfProxy(pdfjsDoc);
+        pdfjsDoc = null;
       }
 
       if (compressState.isCancelled) throw new Error('OPERATION_CANCELLED');

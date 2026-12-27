@@ -55,13 +55,14 @@ export function initTactileFeedback() {
     });
   }
 
-  // Pre-unlock AudioContext on first user interaction
+  // Pre-unlock AudioContext on first intentional activation (not passive touch scrolling)
   const unlockAudio = () => {
+    if (!soundEnabled) return;
     getAudioContext();
-    window.removeEventListener('pointerdown', unlockAudio);
+    window.removeEventListener('click', unlockAudio);
     window.removeEventListener('keydown', unlockAudio);
   };
-  window.addEventListener('pointerdown', unlockAudio, { passive: true, once: true });
+  window.addEventListener('click', unlockAudio, { passive: true, once: true });
   window.addEventListener('keydown', unlockAudio, { passive: true, once: true });
 
   // Attach global delegated interaction listeners

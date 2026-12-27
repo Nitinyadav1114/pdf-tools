@@ -100,24 +100,29 @@ export async function handleSlidesFileSelected(file) {
       pdfjsLib.getDocument({ data: new Uint8Array(slidesState.arrayBuffer.slice(0)) }).promise
         .then(async (doc) => {
           slidesState.pdfDoc = doc;
-          const maxThumbs = Math.min(6, slidesState.totalSlides);
-          for (let s = 1; s <= maxThumbs; s++) {
-            try {
-              const page = await doc.getPage(s);
-              const viewport = page.getViewport({ scale: 0.3 });
-              const canvas = document.createElement('canvas');
-              canvas.width = viewport.width;
-              canvas.height = viewport.height;
-              const ctx = canvas.getContext('2d');
-              await page.render({ canvasContext: ctx, viewport }).promise;
-              slidesState.previewThumbnails[s] = canvas.toDataURL('image/jpeg', 0.8);
-              canvas.width = 0;
-              canvas.height = 0;
-            } catch (err) {
-              console.warn('Slide thumbnail preview error:', err);
+          try {
+            const maxThumbs = Math.min(6, slidesState.totalSlides);
+            for (let s = 1; s <= maxThumbs; s++) {
+              try {
+                const page = await doc.getPage(s);
+                const viewport = page.getViewport({ scale: 0.3 });
+                const canvas = document.createElement('canvas');
+                canvas.width = viewport.width;
+                canvas.height = viewport.height;
+                const ctx = canvas.getContext('2d');
+                await page.render({ canvasContext: ctx, viewport }).promise;
+                slidesState.previewThumbnails[s] = canvas.toDataURL('image/jpeg', 0.8);
+                canvas.width = 0;
+                canvas.height = 0;
+              } catch (err) {
+                console.warn('Slide thumbnail preview error:', err);
+              }
             }
+            renderA4SheetPreview();
+          } finally {
+            doc.destroy().catch(() => {});
+            if (slidesState.pdfDoc === doc) slidesState.pdfDoc = null;
           }
-          renderA4SheetPreview();
         })
         .catch((e) => console.warn('PDF.js slides preview:', e));
     }
@@ -133,13 +138,17 @@ export async function handleSlidesFileSelected(file) {
   }
 }
 
-export function resetSlidesWorkspace() {
-  if (slidesState.pdfDoc) {
+export function releaseSlidesMemory() {
+  if (slidesState.pdfDoc && typeof slidesState.pdfDoc.destroy === 'function') {
     slidesState.pdfDoc.destroy().catch(() => {});
   }
+  slidesState.pdfDoc = null;
+}
+
+export function resetSlidesWorkspace() {
+  releaseSlidesMemory();
   slidesState.file = null;
   slidesState.arrayBuffer = null;
-  slidesState.pdfDoc = null;
   slidesState.totalSlides = 0;
   slidesState.previewThumbnails = {};
   if (slidesState.outputUrl) {

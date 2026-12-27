@@ -3,6 +3,8 @@
  * Promise-cached, non-blocking asynchronous script loader for PDFLib and PDF.js engines.
  */
 
+import { getDeviceProfile } from './device-profile.js';
+
 let pdfLibPromise = null;
 let pdfJsPromise = null;
 const preloadedTools = new Set();
@@ -325,16 +327,22 @@ export function preloadEngineForTool(toolName) {
 export function initEnginePreloader() {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
 
-  // 1. Idle background preload after main content is interactive
+  // 1. Idle background preload after main content is interactive (skipped on Save-Data / low-RAM mobile)
   const scheduleIdlePreload = () => {
+    const profile = getDeviceProfile();
+    if (!profile.allowIdlePreload) return;
+
+    const runIdle = () => {
+      injectPrefetchHint(PDF_LIB_PATH);
+      injectPrefetchHint(PDF_JS_PATH);
+      injectPrefetchHint(PDF_WORKER_PATH);
+      ensureAllPdfEngines().catch(() => {});
+    };
+
     if ('requestIdleCallback' in window) {
-      window.requestIdleCallback(() => {
-        ensureAllPdfEngines().catch(() => {});
-      }, { timeout: 3500 });
+      window.requestIdleCallback(runIdle, { timeout: 3500 });
     } else {
-      setTimeout(() => {
-        ensureAllPdfEngines().catch(() => {});
-      }, 1500);
+      setTimeout(runIdle, 1500);
     }
   };
 
