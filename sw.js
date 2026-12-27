@@ -96,6 +96,11 @@ self.addEventListener('fetch', (event) => {
   // Only handle http / https schemes
   if (!url.protocol.startsWith('http')) return;
 
+  // Do not let root-scoped production SW intercept /preview/ staging requests
+  if (url.pathname.includes('/preview/') && !self.registration.scope.includes('/preview/')) {
+    return;
+  }
+
   // Bypass third-party analytics beacons so they always go straight to the network
   if (url.hostname.includes('cloudflareinsights.com') || url.hostname.includes('cloudflare.com')) {
     return;

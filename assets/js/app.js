@@ -428,7 +428,8 @@ export async function initVersionBadge() {
     if (!res.ok) return null;
     const data = await res.json();
     if (data && typeof data.version === 'string' && data.version.trim()) {
-      badge.textContent = `v${data.version.trim()}`;
+      const prefix = badge.dataset.prefix || 'v';
+      badge.textContent = `${prefix}${data.version.trim()}`;
       return data.version.trim();
     }
   } catch (err) {
