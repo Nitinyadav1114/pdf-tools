@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pdf-tools-2026.12.25.00001';
+const CACHE_NAME = 'pdf-tools-2026.12.27.00005';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
