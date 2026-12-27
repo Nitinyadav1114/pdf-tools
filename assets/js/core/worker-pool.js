@@ -1,13 +1,20 @@
 /**
  * Multithreaded Web Worker Pool Manager
- * Handles hardware concurrency, offscreen canvas processing, and background thread execution.
+ * Mobile-optimized with lazy spawning, idle termination, bounded batching,
+ * and automatic worker replacement on errors or timeouts.
  */
+import { getDeviceProfile } from './device-profile.js';
 
 export class WorkerPoolManager {
-  constructor(workerPath = 'assets/js/worker.js', maxWorkers = 4) {
+  constructor(workerPath = 'assets/js/worker.js', maxWorkers = null) {
     this.workerPath = workerPath;
-    const concurrency = (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 4;
-    this.poolSize = Math.max(1, Math.min(concurrency, maxWorkers));
+    const profile = getDeviceProfile();
+    const limit = typeof maxWorkers === 'number' && maxWorkers > 0
+      ? Math.min(profile.maxWorkers, maxWorkers)
+      : profile.maxWorkers;
+    this.poolSize = Math.max(1, limit);
+    this.idleTimeoutMs = profile.workerIdleMs;
+    this.idleTimer = null;
     this.workers = [];
     this.busyWorkers = new Set();
     this.workerTaskMap = new Map(); // worker -> taskId
@@ -43,7 +50,7 @@ export class WorkerPoolManager {
         if (pingResult && pingResult.pong) {
           this.isAvailable = true;
           this.hasOffscreenCanvas = !!pingResult.hasOffscreenCanvas;
-          console.log(`[WorkerPool] Active with ${this.workers.length} threads (OffscreenCanvas: ${this.hasOffscreenCanvas})`);
+          this._scheduleIdleCleanup();
         } else {
           console.warn('[WorkerPool] Ping failed, disabling workers');
           this.terminate();
@@ -58,6 +65,25 @@ export class WorkerPoolManager {
     })();
 
     return this.initPromise;
+  }
+
+  _clearIdleTimer() {
+    if (this.idleTimer) {
+      clearTimeout(this.idleTimer);
+      this.idleTimer = null;
+    }
+  }
+
+  _scheduleIdleCleanup() {
+    this._clearIdleTimer();
+    if (!this.idleTimeoutMs || this.workers.length === 0) return;
+    if (this.busyWorkers.size > 0 || this.queue.length > 0) return;
+
+    this.idleTimer = setTimeout(() => {
+      if (this.busyWorkers.size === 0 && this.queue.length === 0 && this.workers.length > 0) {
+        this.terminate();
+      }
+    }, this.idleTimeoutMs);
   }
 
   _pingWorker(worker) {
@@ -105,6 +131,7 @@ export class WorkerPoolManager {
     }
 
     this._drainQueue();
+    this._scheduleIdleCleanup();
   }
 
   _replaceWorker(deadWorker) {
@@ -136,11 +163,13 @@ export class WorkerPoolManager {
     }
     this._replaceWorker(worker);
     this._drainQueue();
+    this._scheduleIdleCleanup();
   }
 
   getStats() {
     return {
-      poolSize: this.workers.length,
+      poolSize: this.poolSize,
+      liveWorkers: this.workers.length,
       activeWorkers: this.busyWorkers.size,
       idleWorkers: Math.max(0, this.workers.length - this.busyWorkers.size),
       queueDepth: this.queue.length,
@@ -152,18 +181,27 @@ export class WorkerPoolManager {
 
   async runBatch(tasks, onProgress = null) {
     if (!Array.isArray(tasks) || tasks.length === 0) return [];
-    let completed = 0;
+    await this.init();
     const total = tasks.length;
-    return Promise.all(
-      tasks.map(async (task) => {
-        const result = await this.encodeImageOffscreen(task);
+    const results = new Array(total);
+    let nextIdx = 0;
+    let completed = 0;
+    const workerConcurrency = Math.max(1, Math.min(this.poolSize, total));
+
+    const runNext = async () => {
+      while (nextIdx < total) {
+        const idx = nextIdx++;
+        const result = await this.encodeImageOffscreen(tasks[idx]);
+        results[idx] = result;
         completed++;
         if (typeof onProgress === 'function') {
           try { onProgress(completed, total); } catch (e) {}
         }
-        return result;
-      })
-    );
+      }
+    };
+
+    await Promise.all(Array.from({ length: workerConcurrency }, () => runNext()));
+    return results;
   }
 
   _drainQueue() {
@@ -177,6 +215,7 @@ export class WorkerPoolManager {
   }
 
   _executeOnWorker(worker, task) {
+    this._clearIdleTimer();
     this.busyWorkers.add(worker);
     this.workerTaskMap.set(worker, task.id);
     const { id, type, payload, transferables, resolve, reject, timeoutId } = task;
@@ -189,16 +228,19 @@ export class WorkerPoolManager {
       this.workerTaskMap.delete(worker);
       this.pendingCallbacks.delete(id);
       reject(err);
+      this._scheduleIdleCleanup();
     }
   }
 
   async runTask(type, payload, transferables = [], timeoutMs = 30000) {
-    if (this.initPromise && !this.isAvailable) {
-      await this.initPromise;
+    if (!this.isAvailable || this.workers.length === 0) {
+      await this.init();
     }
     if (!this.isAvailable) {
       throw new Error('WORKER_UNAVAILABLE');
     }
+
+    this._clearIdleTimer();
 
     return new Promise((resolve, reject) => {
       const id = ++this.taskIdCounter;
@@ -211,9 +253,11 @@ export class WorkerPoolManager {
             if (cb.worker) {
               this.busyWorkers.delete(cb.worker);
               this.workerTaskMap.delete(cb.worker);
+              this._replaceWorker(cb.worker);
             }
             cb.reject(new Error(`Worker task timed out after ${timeoutMs}ms`));
             this._drainQueue();
+            this._scheduleIdleCleanup();
           }
         }, timeoutMs);
       }
@@ -244,8 +288,8 @@ export class WorkerPoolManager {
   }
 
   async encodeImageOffscreen(options = {}, timeoutMs = 30000) {
-    if (this.initPromise && !this.isAvailable) {
-      await this.initPromise;
+    if (!this.isAvailable || this.workers.length === 0) {
+      await this.init();
     }
     if (!this.isAvailable || !this.hasOffscreenCanvas) {
       throw new Error('WORKER_OFFSCREEN_UNAVAILABLE');
@@ -258,6 +302,7 @@ export class WorkerPoolManager {
   }
 
   terminate() {
+    this._clearIdleTimer();
     this.workers.forEach((w) => {
       try { w.terminate(); } catch (e) {}
     });
@@ -279,8 +324,8 @@ export class WorkerPoolManager {
   }
 }
 
+// Lazy singleton: workers spawn only when first task runs, and auto-terminate when idle.
 export const appWorkerPool = new WorkerPoolManager('assets/js/worker.js');
-appWorkerPool.init().catch(() => {});
 
 if (typeof window !== 'undefined') {
   window.PDF_TOOLS_WORKER_POOL = appWorkerPool;

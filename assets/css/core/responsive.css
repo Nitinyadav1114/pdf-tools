@@ -510,3 +510,94 @@
     display: none !important;
   }
 }
+
+/* ================================================================ */
+/* MOBILE 60FPS GPU, SCROLL CONTAINMENT & BATTERY OPTIMIZATIONS      */
+/* ================================================================ */
+
+/* Grid Card Containment across all viewports for fast layout/paint */
+.page-card,
+.image-card,
+.pdftoimages-card,
+.file-card {
+  contain: layout style paint;
+  content-visibility: auto;
+  contain-intrinsic-size: 160px 230px;
+}
+
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
+  /* Prevent fixed-attachment full-viewport scroll repaints */
+  body {
+    background-attachment: scroll !important;
+  }
+
+  /* Disable continuous blur(100px) ambient orbs on mobile GPUs */
+  .ambient-glow-wrapper,
+  .ambient-orb,
+  .ambient-orb-1,
+  .ambient-orb-2,
+  .ambient-orb-3 {
+    display: none !important;
+    animation: none !important;
+  }
+
+  /* Replace expensive per-card backdrop-filter layers with crisp translucent surfaces */
+  .modern-glass-panel,
+  .home-tool-card,
+  .file-card,
+  .page-card,
+  .image-card,
+  .pdftoimages-card,
+  .result-card,
+  .action-bar,
+  .remove-action-card,
+  .page-hover-dock,
+  .image-page-badge,
+  .pdftoimages-page-badge {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .modern-glass-panel,
+  .home-tool-card,
+  .file-card,
+  .page-card,
+  .image-card,
+  .result-card,
+  .action-bar,
+  .remove-action-card {
+    background-color: rgba(255, 255, 255, 0.94) !important;
+  }
+
+  body.theme-dark .modern-glass-panel,
+  body.theme-dark .home-tool-card,
+  body.theme-dark .file-card,
+  body.theme-dark .page-card,
+  body.theme-dark .image-card,
+  body.theme-dark .result-card,
+  body.theme-dark .action-bar,
+  body.theme-dark .remove-action-card,
+  html.dark .modern-glass-panel,
+  html.dark .home-tool-card,
+  html.dark .file-card,
+  html.dark .page-card,
+  html.dark .image-card,
+  html.dark .result-card,
+  html.dark .action-bar,
+  html.dark .remove-action-card {
+    background-color: rgba(15, 23, 42, 0.92) !important;
+  }
+
+  /* Release permanent compositor promotion and infinite shimmer animations on touch devices */
+  .home-tool-card,
+  .dropzone {
+    will-change: auto !important;
+  }
+
+  .shimmer-badge::after,
+  .btn-cta::after {
+    animation: none !important;
+    display: none !important;
+  }
+}
+

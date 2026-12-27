@@ -23,6 +23,7 @@ const ASSETS_TO_CACHE = [
   './assets/js/app.js',
   './assets/js/worker.js',
   './assets/js/core/engine-loader.js',
+  './assets/js/core/device-profile.js',
   './assets/js/core/worker-pool.js',
   './assets/js/core/state.js',
   './assets/js/core/dom.js',
