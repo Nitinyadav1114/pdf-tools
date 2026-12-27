@@ -17,6 +17,19 @@ import {
 import { isValidPdfFile } from '../core/validators.js';
 import { ensurePdfJsLoaded } from '../core/engine-loader.js';
 import { appWorkerPool } from '../core/worker-pool.js';
+import { getDeviceProfile } from '../core/device-profile.js';
+
+function safeDestroyPdfProxy(doc) {
+  if (doc && typeof doc.destroy === 'function') {
+    doc.destroy().catch(() => {});
+  }
+}
+
+export function releasePdfToImagesMemory() {
+  safeDestroyPdfProxy(pdfToImagesState.pdfjsDoc);
+  pdfToImagesState.pdfjsDoc = null;
+  pdfToImagesState.zipBlob = null;
+}
 
 export async function handlePdfToImagesFileSelected(file) {
   if (!file) return;
@@ -33,6 +46,9 @@ export async function handlePdfToImagesFileSelected(file) {
   }
 
   try {
+    releasePdfToImagesMemory();
+    cleanupGalleryMemory();
+
     const arrayBuffer = await file.arrayBuffer();
 
     await ensurePdfJsLoaded().catch(() => {});
@@ -83,6 +99,14 @@ export async function handlePdfToImagesFileSelected(file) {
 
 export async function convertPdfToImages() {
   if (elements.pdfToImagesExecuteBtn && elements.pdfToImagesExecuteBtn.disabled) return;
+  if (!pdfToImagesState.pdfjsDoc && pdfToImagesState.arrayBuffer) {
+    await ensurePdfJsLoaded().catch(() => {});
+    if (window.pdfjsLib) {
+      pdfToImagesState.pdfjsDoc = await pdfjsLib.getDocument({
+        data: new Uint8Array(pdfToImagesState.arrayBuffer.slice(0))
+      }).promise;
+    }
+  }
   if (!pdfToImagesState.pdfjsDoc) {
     showToast('Please upload a PDF document first.', 'warning');
     return;
@@ -103,7 +127,14 @@ export async function convertPdfToImages() {
 
   const mimeType = pdfToImagesState.format === 'png' ? 'image/png' : 'image/jpeg';
   const ext = pdfToImagesState.format === 'png' ? 'png' : 'jpg';
-  const scale = pdfToImagesState.scale;
+  const profile = getDeviceProfile();
+  let scale = pdfToImagesState.scale;
+  if (scale > profile.maxPdfToImageScale) {
+    scale = profile.maxPdfToImageScale;
+    if (typeof showToast === 'function') {
+      showToast(`Adjusted export scale to ${scale}x for low-RAM mobile stability.`, 'info');
+    }
+  }
   const prefix = (elements.pdfToImagesOutputPrefix ? elements.pdfToImagesOutputPrefix.value.trim() : '') || 'page';
 
   if (elements.pdfToImagesExecuteBtn) elements.pdfToImagesExecuteBtn.disabled = true;
@@ -116,16 +147,16 @@ export async function convertPdfToImages() {
   if (!window.pdfjsLib) {
     throw new Error('PDF.js engine could not be loaded.');
   }
-  // Clean up previous image blob URLs from memory
-  pdfToImagesState.images.forEach((img) => {
-    if (img.dataUrl) URL.revokeObjectURL(img.dataUrl);
-  });
-  pdfToImagesState.images = [];
+  // Clean up previous image blob URLs and ZIP cache from memory
+  cleanupGalleryMemory();
+  pdfToImagesState.zipBlob = null;
 
   const total = targetPages.length;
   const generatedImages = [];
 
   try {
+    const workerReady = appWorkerPool ? await appWorkerPool.init().catch(() => false) : false;
+
     for (let i = 0; i < total; i++) {
       if (pdfToImagesState.isCancelled) throw new Error('OPERATION_CANCELLED');
 
@@ -142,48 +173,65 @@ export async function convertPdfToImages() {
       canvas.width = Math.floor(viewport.width);
       canvas.height = Math.floor(viewport.height);
       const ctx = canvas.getContext('2d');
+      let blob = null;
+      let thumbUrl = null;
 
-      if (mimeType === 'image/jpeg') {
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-      }
+      try {
+        if (mimeType === 'image/jpeg') {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
 
-      await page.render({ canvasContext: ctx, viewport }).promise;
+        await page.render({ canvasContext: ctx, viewport }).promise;
 
-      if (pdfToImagesState.isCancelled) {
+        if (pdfToImagesState.isCancelled) {
+          throw new Error('OPERATION_CANCELLED');
+        }
+
+        // Create lightweight gallery preview thumbnail (~240px) so mobile DOM never decodes dozens of 200-DPI pages
+        const thumbMaxEdge = 240;
+        const thumbScale = Math.min(1, thumbMaxEdge / Math.max(canvas.width, canvas.height));
+        if (thumbScale < 0.85) {
+          const thumbCanvas = document.createElement('canvas');
+          thumbCanvas.width = Math.max(1, Math.round(canvas.width * thumbScale));
+          thumbCanvas.height = Math.max(1, Math.round(canvas.height * thumbScale));
+          const tCtx = thumbCanvas.getContext('2d');
+          tCtx.fillStyle = '#ffffff';
+          tCtx.fillRect(0, 0, thumbCanvas.width, thumbCanvas.height);
+          tCtx.drawImage(canvas, 0, 0, thumbCanvas.width, thumbCanvas.height);
+          const thumbBlob = await new Promise((res) => thumbCanvas.toBlob(res, 'image/jpeg', 0.75));
+          thumbCanvas.width = 0;
+          thumbCanvas.height = 0;
+          if (thumbBlob) thumbUrl = URL.createObjectURL(thumbBlob);
+        }
+
+        // Offload raster image encoding to dedicated web worker pool for silky 60 FPS
+        if (workerReady && appWorkerPool.isAvailable && appWorkerPool.hasOffscreenCanvas && typeof createImageBitmap === 'function') {
+          try {
+            const bitmap = await createImageBitmap(canvas);
+            const workerRes = await appWorkerPool.encodeImageOffscreen({
+              bitmap,
+              mimeType,
+              quality: mimeType === 'image/jpeg' ? 0.92 : undefined
+            });
+            if (workerRes && workerRes.buffer) {
+              blob = new Blob([workerRes.buffer], { type: mimeType });
+            }
+          } catch (wErr) {
+            console.warn('[WorkerPool] PDF-to-Images worker offload fallback:', wErr);
+          }
+        }
+
+        // Main-thread fallback if worker pool is unavailable or failed
+        if (!blob) {
+          blob = await new Promise((resolve) => {
+            canvas.toBlob(resolve, mimeType, mimeType === 'image/jpeg' ? 0.92 : undefined);
+          });
+        }
+      } finally {
         canvas.width = 0;
         canvas.height = 0;
-        throw new Error('OPERATION_CANCELLED');
       }
-
-      let blob = null;
-
-      // Offload raster image encoding to dedicated web worker pool for silky 60 FPS
-      if (appWorkerPool && appWorkerPool.isAvailable && appWorkerPool.hasOffscreenCanvas && typeof createImageBitmap === 'function') {
-        try {
-          const bitmap = await createImageBitmap(canvas);
-          const workerRes = await appWorkerPool.encodeImageOffscreen({
-            bitmap,
-            mimeType,
-            quality: mimeType === 'image/jpeg' ? 0.92 : undefined
-          });
-          if (workerRes && workerRes.buffer) {
-            blob = new Blob([workerRes.buffer], { type: mimeType });
-          }
-        } catch (wErr) {
-          console.warn('[WorkerPool] PDF-to-Images worker offload fallback:', wErr);
-        }
-      }
-
-      // Main-thread fallback if worker pool is unavailable or failed
-      if (!blob) {
-        blob = await new Promise((resolve) => {
-          canvas.toBlob(resolve, mimeType, mimeType === 'image/jpeg' ? 0.92 : undefined);
-        });
-      }
-
-      canvas.width = 0;
-      canvas.height = 0;
 
       const dataUrl = URL.createObjectURL(blob);
       const filename = `${prefix}_page_${String(pageNum).padStart(3, '0')}.${ext}`;
@@ -193,6 +241,7 @@ export async function convertPdfToImages() {
         name: filename,
         blob,
         dataUrl,
+        thumbUrl: thumbUrl || dataUrl,
         width: Math.floor(viewport.width),
         height: Math.floor(viewport.height),
         size: blob.size,
@@ -247,7 +296,7 @@ export function renderPdfToImagesGallery() {
     card.innerHTML = `
       <div class="pdftoimages-thumb-wrapper" title="Click to preview full size">
         <div class="pdftoimages-page-badge">Page ${img.pageNum}</div>
-        <img src="${img.dataUrl}" class="pdftoimages-thumb" alt="${escapeHtml(img.name)}" loading="lazy">
+        <img src="${img.thumbUrl || img.dataUrl}" class="pdftoimages-thumb" alt="${escapeHtml(img.name)}" loading="lazy">
       </div>
       <div class="pdftoimages-card-meta">
         <div class="pdftoimages-card-title" title="${escapeHtml(img.name)}">${escapeHtml(img.name)}</div>
@@ -373,8 +422,14 @@ export function cleanupGalleryMemory() {
         count++;
       } catch (e) {}
     }
+    if (img.thumbUrl && img.thumbUrl !== img.dataUrl) {
+      try {
+        URL.revokeObjectURL(img.thumbUrl);
+      } catch (e) {}
+    }
   });
   pdfToImagesState.images = [];
+  pdfToImagesState.zipBlob = null;
   return count;
 }
 

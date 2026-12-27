@@ -91,21 +91,12 @@ async function processMergeMetadata() {
       try {
         const arrayBuffer = await item.file.arrayBuffer();
 
-        if (window.PDFLib) {
-          try {
-            const srcDoc = await PDFLib.PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
-            item.pageCount = srcDoc.getPageCount();
-          } catch (e) {
-            console.warn('PDFLib count warning:', e);
-          }
-        }
-
         if (window.pdfjsLib) {
           let pdfDoc = null;
           try {
             const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(arrayBuffer.slice(0)) });
             pdfDoc = await loadingTask.promise;
-            if (item.pageCount === null) item.pageCount = pdfDoc.numPages;
+            item.pageCount = pdfDoc.numPages;
 
             const page = await pdfDoc.getPage(1);
             const viewport = page.getViewport({ scale: 0.3 });
@@ -121,6 +112,15 @@ async function processMergeMetadata() {
             console.warn('PDF.js thumbnail warning:', pe);
           } finally {
             if (pdfDoc) pdfDoc.destroy().catch(() => {});
+          }
+        }
+
+        if (item.pageCount === null && window.PDFLib) {
+          try {
+            const srcDoc = await PDFLib.PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
+            item.pageCount = srcDoc.getPageCount();
+          } catch (e) {
+            console.warn('PDFLib count warning:', e);
           }
         }
       } catch (err) {
@@ -209,6 +209,11 @@ function removeMergeItem(id) {
   if (mergeState.files.length === 0) {
     if (elements.manageSection) elements.manageSection.classList.add('hidden');
     if (elements.resultCard) elements.resultCard.classList.add('hidden');
+    if (mergeState.mergedUrl) {
+      URL.revokeObjectURL(mergeState.mergedUrl);
+      mergeState.mergedUrl = null;
+      mergeState.mergedBlob = null;
+    }
   } else {
     renderMergeFileList();
   }

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pdf-tools-2026.12.25.00001';
+const CACHE_NAME = 'pdf-tools-2026.12.27.00005';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -23,6 +23,7 @@ const ASSETS_TO_CACHE = [
   './assets/js/app.js',
   './assets/js/worker.js',
   './assets/js/core/engine-loader.js',
+  './assets/js/core/device-profile.js',
   './assets/js/core/worker-pool.js',
   './assets/js/core/state.js',
   './assets/js/core/dom.js',
@@ -94,6 +95,11 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   // Only handle http / https schemes
   if (!url.protocol.startsWith('http')) return;
+
+  // Do not let root-scoped production SW intercept /preview/ staging requests
+  if (url.pathname.includes('/preview/') && !self.registration.scope.includes('/preview/')) {
+    return;
+  }
 
   // Bypass third-party analytics beacons so they always go straight to the network
   if (url.hostname.includes('cloudflareinsights.com') || url.hostname.includes('cloudflare.com')) {

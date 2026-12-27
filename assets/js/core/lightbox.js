@@ -156,12 +156,14 @@ export function initLightbox() {
       }
     });
 
-    // Touch support for mobile panning
+    // Touch support for mobile panning (rAF-throttled)
+    let touchRafId = null;
     viewport.addEventListener('touchstart', (e) => {
       if (e.touches.length === 1) {
         isDragging = true;
         startX = e.touches[0].clientX - panX;
         startY = e.touches[0].clientY - panY;
+        if (contentWrapperEl) contentWrapperEl.style.transition = 'none';
       }
     }, { passive: true });
 
@@ -169,13 +171,25 @@ export function initLightbox() {
       if (isDragging && e.touches.length === 1) {
         panX = e.touches[0].clientX - startX;
         panY = e.touches[0].clientY - startY;
-        updateTransform();
+        if (!touchRafId) {
+          touchRafId = requestAnimationFrame(() => {
+            touchRafId = null;
+            updateTransform();
+          });
+        }
       }
     }, { passive: true });
 
-    viewport.addEventListener('touchend', () => {
+    const endTouchDrag = () => {
       isDragging = false;
-    });
+      if (touchRafId) {
+        cancelAnimationFrame(touchRafId);
+        touchRafId = null;
+      }
+      if (contentWrapperEl) contentWrapperEl.style.transition = '';
+    };
+    viewport.addEventListener('touchend', endTouchDrag, { passive: true });
+    viewport.addEventListener('touchcancel', endTouchDrag, { passive: true });
   }
 
   // Keyboard navigation
@@ -311,6 +325,16 @@ export function closeLightbox() {
 
   modalEl.classList.add('hidden');
   document.body.style.overflow = '';
+
+  if (canvasEl && (canvasEl.width > 0 || canvasEl.height > 0)) {
+    canvasEl.width = 0;
+    canvasEl.height = 0;
+  }
+  if (imageEl) {
+    imageEl.removeAttribute('src');
+    imageEl.classList.add('hidden');
+  }
+  currentConfig = null;
 
   if (previousFocusedEl && typeof previousFocusedEl.focus === 'function') {
     try { previousFocusedEl.focus(); } catch (_) {}

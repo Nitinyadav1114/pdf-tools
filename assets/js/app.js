@@ -39,17 +39,31 @@ import { initTactileFeedback, playAudioCue, triggerHaptic, toggleSound, isSoundE
 import { initLightbox, openLightbox, closeLightbox, zoomBy, resetZoom, rotateCW } from './core/lightbox.js';
 import { initConfetti, triggerSuccessBurst, triggerGlowPulse } from './core/confetti.js';
 import { initSpotlightTracking } from './core/spotlight.js';
-export { initSpotlightTracking };
-
-
+import { getDeviceProfile } from './core/device-profile.js';
+export { initSpotlightTracking, getDeviceProfile };
 
 import { initMergeTab, setDefaultOutputFilename, handleMergeFilesAdded } from './tabs/tab-merge.js';
-import { initRemoveTab, handleRemoveFileSelected, evictPageCanvas, evictAllCanvases, getOptimalCanvasBudget, rehydratePageCanvas, MAX_ACTIVE_CANVASES } from './tabs/tab-remove.js';
-import { initSlidesTab, handleSlidesFileSelected } from './tabs/tab-slides.js';
-import { initInvertTab, handleInvertFileSelected } from './tabs/tab-invert.js';
-import { initCompressTab, handleCompressFileSelected } from './tabs/tab-compress.js';
+import {
+  initRemoveTab,
+  handleRemoveFileSelected,
+  evictPageCanvas,
+  evictAllCanvases,
+  getOptimalCanvasBudget,
+  rehydratePageCanvas,
+  releaseRemoveMemory,
+  restoreRemoveThumbnailsIfNeeded,
+  MAX_ACTIVE_CANVASES
+} from './tabs/tab-remove.js';
+import { initSlidesTab, handleSlidesFileSelected, releaseSlidesMemory } from './tabs/tab-slides.js';
+import { initInvertTab, handleInvertFileSelected, releaseInvertMemory } from './tabs/tab-invert.js';
+import { initCompressTab, handleCompressFileSelected, releaseCompressMemory } from './tabs/tab-compress.js';
 import { initImagesTab, handleImageFilesAdded } from './tabs/tab-images.js';
-import { initPdfToImagesTab, handlePdfToImagesFileSelected, cleanupGalleryMemory } from './tabs/tab-pdftoimages.js';
+import {
+  initPdfToImagesTab,
+  handlePdfToImagesFileSelected,
+  cleanupGalleryMemory,
+  releasePdfToImagesMemory
+} from './tabs/tab-pdftoimages.js';
 import { initSplitTab, handleSplitFileSelected, parseRangeGroups } from './tabs/tab-split.js';
 import { initHomeTab } from './tabs/tab-home.js';
 import {
@@ -136,6 +150,8 @@ if (typeof window !== 'undefined') {
   window.triggerActiveTabExecution = triggerActiveTabExecution;
   window.initSpotlightTracking = initSpotlightTracking;
   window.initVersionBadge = initVersionBadge;
+  window.getDeviceProfile = getDeviceProfile;
+  window.releaseMemoryForTab = releaseMemoryForTab;
 
 }
 
@@ -183,11 +199,26 @@ export {
   getEngineStatus
 };
 
+export function releaseMemoryForTab(tabName) {
+  if (!tabName) return;
+  closeLightbox();
+  if (tabName === 'remove') releaseRemoveMemory();
+  else if (tabName === 'invert') releaseInvertMemory();
+  else if (tabName === 'compress') releaseCompressMemory();
+  else if (tabName === 'slides') releaseSlidesMemory();
+  else if (tabName === 'pdftoimages') releasePdfToImagesMemory();
+}
+
 /**
  * Tab Navigation Controller
- * Switches visible views, updates titles, manages active states, and updates URL hash.
+ * Switches visible views, reclaims outgoing tab memory, updates titles, and updates URL hash.
  */
 export function switchTab(tab) {
+  const prevTab = window.currentTab;
+  if (prevTab && prevTab !== tab) {
+    releaseMemoryForTab(prevTab);
+  }
+
   const {
     tabHomeBtn,
     tabMergeBtn,
@@ -240,6 +271,9 @@ export function switchTab(tab) {
       if (tabRemoveBtn) tabRemoveBtn.classList.add('active');
       if (removeTabView) removeTabView.classList.remove('hidden');
       if (appMainSubtitle) appMainSubtitle.textContent = 'Select, rotate, and organize pages with live visual preview';
+      if (prevTab && prevTab !== 'remove') {
+        restoreRemoveThumbnailsIfNeeded();
+      }
     } else if (tab === 'slides') {
       activeBtn = tabSlidesBtn;
       if (tabSlidesBtn) tabSlidesBtn.classList.add('active');
@@ -305,25 +339,28 @@ export function switchTab(tab) {
     window.matchMedia &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  let transitionPromise;
   if (typeof document !== 'undefined' && document.startViewTransition && !hasReducedMotion) {
     const vt = document.startViewTransition(() => {
       performDomUpdate();
     });
-    return vt.ready.catch(() => {});
+    transitionPromise = vt.ready.catch(() => {});
   } else {
     performDomUpdate();
-    return Promise.resolve();
+    transitionPromise = Promise.resolve();
   }
 
-  if (typeof window !== 'undefined' && window.history && window.history.replaceState) {
+  if (prevTab !== undefined && prevTab !== tab && typeof window !== 'undefined' && window.history && window.history.replaceState) {
     try {
       window.history.replaceState(null, '', '#' + tab);
     } catch (e) {}
   }
-  playAudioCue('toggle');
-  triggerHaptic('light');
+  if (prevTab && prevTab !== tab) {
+    playAudioCue('toggle');
+    triggerHaptic('light');
+  }
   trackToolUsage(tab, 'viewed');
-  return preloadEngineForTool(tab);
+  return transitionPromise;
 }
 
 
@@ -391,7 +428,8 @@ export async function initVersionBadge() {
     if (!res.ok) return null;
     const data = await res.json();
     if (data && typeof data.version === 'string' && data.version.trim()) {
-      badge.textContent = `v${data.version.trim()}`;
+      const prefix = badge.dataset.prefix || 'v';
+      badge.textContent = `${prefix}${data.version.trim()}`;
       return data.version.trim();
     }
   } catch (err) {
@@ -522,6 +560,7 @@ export async function init() {
     let touchStartY = 0;
     let currentTranslateY = 0;
     let isDragging = false;
+    let swipeRafId = null;
 
     sheetContent.addEventListener('touchstart', (e) => {
       if (sheetContent.scrollTop <= 0) {
@@ -536,23 +575,32 @@ export async function init() {
       const diff = touchY - touchStartY;
       if (diff > 0) {
         currentTranslateY = diff;
-        sheetContent.style.transform = 	ranslateY(px);
-        sheetContent.style.transition = 'none';
+        if (!swipeRafId) {
+          swipeRafId = requestAnimationFrame(() => {
+            swipeRafId = null;
+            sheetContent.style.transition = 'none';
+            sheetContent.style.transform = `translateY(${currentTranslateY}px)`;
+          });
+        }
       }
     }, { passive: true });
 
-    sheetContent.addEventListener('touchend', (e) => {
+    const endSwipe = () => {
       if (!isDragging) return;
       isDragging = false;
+      if (swipeRafId) {
+        cancelAnimationFrame(swipeRafId);
+        swipeRafId = null;
+      }
       sheetContent.style.transition = '';
+      sheetContent.style.transform = '';
       if (currentTranslateY > 60) {
-        sheetContent.style.transform = '';
         closeMobileDrawer();
-      } else {
-        sheetContent.style.transform = '';
       }
       currentTranslateY = 0;
-    }, { passive: true });
+    };
+    sheetContent.addEventListener('touchend', endSwipe, { passive: true });
+    sheetContent.addEventListener('touchcancel', endSwipe, { passive: true });
   }
 
   drawerItems.forEach((btn) => {

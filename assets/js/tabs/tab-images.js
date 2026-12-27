@@ -53,14 +53,48 @@ export async function handleImageFilesAdded(fileList) {
     return;
   }
 
-  for (const file of validImages) {
+  const createGridThumbnail = async (file) => {
     const objUrl = URL.createObjectURL(file);
-    const dims = await new Promise((resolve) => {
-      const img = new Image();
-      img.onload = () => resolve({ width: img.naturalWidth || 800, height: img.naturalHeight || 600 });
-      img.onerror = () => resolve({ width: 800, height: 600 });
-      img.src = objUrl;
-    });
+    try {
+      const dims = await new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => resolve({ img, width: img.naturalWidth || 800, height: img.naturalHeight || 600 });
+        img.onerror = () => resolve({ img: null, width: 800, height: 600 });
+        img.src = objUrl;
+      });
+
+      if (!dims.img || typeof document === 'undefined') {
+        return { thumbUrl: objUrl, width: dims.width, height: dims.height };
+      }
+
+      const maxEdge = 280;
+      const scale = Math.min(1, maxEdge / Math.max(dims.width, dims.height));
+      if (scale >= 0.9) {
+        return { thumbUrl: objUrl, width: dims.width, height: dims.height };
+      }
+
+      const thumbCanvas = document.createElement('canvas');
+      thumbCanvas.width = Math.max(1, Math.round(dims.width * scale));
+      thumbCanvas.height = Math.max(1, Math.round(dims.height * scale));
+      const tCtx = thumbCanvas.getContext('2d');
+      tCtx.drawImage(dims.img, 0, 0, thumbCanvas.width, thumbCanvas.height);
+
+      const thumbBlob = await new Promise((res) => thumbCanvas.toBlob(res, 'image/jpeg', 0.78));
+      thumbCanvas.width = 0;
+      thumbCanvas.height = 0;
+
+      if (thumbBlob) {
+        URL.revokeObjectURL(objUrl);
+        return { thumbUrl: URL.createObjectURL(thumbBlob), width: dims.width, height: dims.height };
+      }
+      return { thumbUrl: objUrl, width: dims.width, height: dims.height };
+    } catch (err) {
+      return { thumbUrl: objUrl, width: 800, height: 600 };
+    }
+  };
+
+  for (const file of validImages) {
+    const { thumbUrl, width, height } = await createGridThumbnail(file);
 
     imagesState.images.push({
       id: 'img_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6),
@@ -68,9 +102,9 @@ export async function handleImageFilesAdded(fileList) {
       name: file.name,
       size: file.size,
       type: file.type || 'image/jpeg',
-      dataUrl: objUrl,
-      width: dims.width,
-      height: dims.height,
+      dataUrl: thumbUrl,
+      width,
+      height,
       rotation: 0,
     });
   }
@@ -260,6 +294,8 @@ export async function executeImagesToPDF() {
     const pdfDoc = await PDFLib.PDFDocument.create();
     const total = imagesState.images.length;
 
+    const workerReady = appWorkerPool ? await appWorkerPool.init().catch(() => false) : false;
+
     for (let i = 0; i < total; i++) {
       if (imagesState.isCancelled) throw new Error('OPERATION_CANCELLED');
 
@@ -277,13 +313,12 @@ export async function executeImagesToPDF() {
       let arrayBuffer = null;
 
       // Offload image processing & encoding to dedicated web worker pool for silky 60 FPS
-      if (appWorkerPool && appWorkerPool.isAvailable && appWorkerPool.hasOffscreenCanvas) {
+      if (workerReady && appWorkerPool.isAvailable && appWorkerPool.hasOffscreenCanvas) {
         try {
           if (imgData.file) {
             const rawFileBuffer = await imgData.file.arrayBuffer();
-            const slice = rawFileBuffer.slice(0);
             const workerRes = await appWorkerPool.encodeImageOffscreen({
-              imageBuffer: slice,
+              imageBuffer: rawFileBuffer,
               rotation: rot,
               mimeType: exportMime,
               quality: exportQuality
@@ -297,32 +332,48 @@ export async function executeImagesToPDF() {
         }
       }
 
-      // Main-thread fallback if worker pool is unavailable or failed
+      // Main-thread fallback if worker pool is unavailable or failed (read full File, not downscaled thumbnail)
+      const renderFileToOffCanvas = async (mime, quality) => {
+        const tempUrl = imgData.file ? URL.createObjectURL(imgData.file) : null;
+        try {
+          const img = new Image();
+          img.src = tempUrl || imgData.dataUrl;
+          await new Promise((resolve, reject) => {
+            if (img.complete && img.naturalWidth > 0) return resolve();
+            img.onload = () => resolve();
+            img.onerror = () => reject(new Error('Failed to load image: ' + imgData.name));
+          });
+
+          const isQuarterTurn = (rot === 90 || rot === 270);
+          const drawWidth = isQuarterTurn ? img.naturalHeight : img.naturalWidth;
+          const drawHeight = isQuarterTurn ? img.naturalWidth : img.naturalHeight;
+
+          offCanvas.width = drawWidth;
+          offCanvas.height = drawHeight;
+          ctx.clearRect(0, 0, drawWidth, drawHeight);
+          if (mime === 'image/jpeg') {
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, drawWidth, drawHeight);
+          }
+
+          ctx.save();
+          ctx.translate(drawWidth / 2, drawHeight / 2);
+          ctx.rotate((rot * Math.PI) / 180);
+          ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+          ctx.restore();
+
+          const blob = await new Promise((resolve) => offCanvas.toBlob(resolve, mime, quality));
+          if (!blob) throw new Error('Failed to encode image: ' + imgData.name);
+          return await blob.arrayBuffer();
+        } finally {
+          if (tempUrl) URL.revokeObjectURL(tempUrl);
+          offCanvas.width = 0;
+          offCanvas.height = 0;
+        }
+      };
+
       if (!arrayBuffer) {
-        const img = new Image();
-        img.src = imgData.dataUrl;
-        await new Promise((resolve, reject) => {
-          if (img.complete) return resolve();
-          img.onload = () => resolve();
-          img.onerror = () => reject(new Error('Failed to load image: ' + imgData.name));
-        });
-
-        const isQuarterTurn = (rot === 90 || rot === 270);
-        const drawWidth = isQuarterTurn ? img.naturalHeight : img.naturalWidth;
-        const drawHeight = isQuarterTurn ? img.naturalWidth : img.naturalHeight;
-
-        offCanvas.width = drawWidth;
-        offCanvas.height = drawHeight;
-        ctx.clearRect(0, 0, drawWidth, drawHeight);
-
-        ctx.save();
-        ctx.translate(drawWidth / 2, drawHeight / 2);
-        ctx.rotate((rot * Math.PI) / 180);
-        ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
-        ctx.restore();
-
-        const blob = await new Promise((resolve) => offCanvas.toBlob(resolve, exportMime, exportQuality));
-        arrayBuffer = await blob.arrayBuffer();
+        arrayBuffer = await renderFileToOffCanvas(exportMime, exportQuality);
       }
 
       let pdfImage;
@@ -330,8 +381,7 @@ export async function executeImagesToPDF() {
         try {
           pdfImage = await pdfDoc.embedPng(arrayBuffer);
         } catch (e) {
-          const jpgBlob = await new Promise((resolve) => offCanvas.toBlob(resolve, 'image/jpeg', 0.92));
-          const jpgBuf = await jpgBlob.arrayBuffer();
+          const jpgBuf = await renderFileToOffCanvas('image/jpeg', 0.92);
           pdfImage = await pdfDoc.embedJpg(jpgBuf);
         }
       } else {

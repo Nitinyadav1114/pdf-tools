@@ -1775,7 +1775,70 @@
           // 6. Service Worker CalVer & Spotlight Pre-cache Verification
           assert(swContent.includes('pdf-tools-' + versionData.version), 'Service Worker cache matches CalVer version ' + versionData.version);
           assert(swContent.includes('./assets/js/core/spotlight.js'), 'Service Worker precaches spotlight.js module');
+          assert(swContent.includes('./assets/js/core/device-profile.js'), 'Service Worker precaches device-profile.js module');
           assert(typeof window.initVersionBadge === 'function', 'initVersionBadge helper is exported on window');
+
+          // 7. Mobile Efficiency & Memory Management Suite
+          assert(typeof window.getDeviceProfile === 'function', 'getDeviceProfile helper is exported on window');
+          const devProfile = window.getDeviceProfile();
+          assert(typeof devProfile.maxWorkers === 'number' && devProfile.maxWorkers >= 1 && devProfile.maxWorkers <= 4, 'getDeviceProfile returns safe maxWorkers boundary');
+          assert(typeof devProfile.canvasBudget === 'number' && devProfile.canvasBudget >= 8 && devProfile.canvasBudget <= 24, 'getDeviceProfile returns safe canvasBudget boundary');
+          assert(typeof devProfile.allowIdlePreload === 'boolean', 'getDeviceProfile exposes allowIdlePreload flag');
+          assert(typeof devProfile.maxInvertScale === 'number' && devProfile.maxInvertScale >= 2.0, 'getDeviceProfile exposes maxInvertScale');
+
+          // Lazy worker pool verification
+          const lazyPool = new window.WorkerPoolManager('assets/js/worker.js', 2);
+          assert(lazyPool.workers.length === 0, 'WorkerPoolManager spawns zero workers lazily until first task');
+          const lazyStats = lazyPool.getStats();
+          assert(lazyStats.poolSize >= 1 && lazyStats.liveWorkers === 0, 'Lazy WorkerPool telemetry reports configured poolSize with 0 live workers');
+          lazyPool.terminate();
+
+          // Zero-copy ZIP archive verification
+          const zipPayload = new Uint8Array([72, 101, 108, 108, 111]); // "Hello"
+          const zeroCopyZip = window.createZipArchive([{ name: 'hello.txt', data: zipPayload }]);
+          assert(zeroCopyZip instanceof Blob && zeroCopyZip.type === 'application/zip', 'createZipArchive returns valid application/zip Blob');
+          const zipHeaderBytes = new Uint8Array(await zeroCopyZip.slice(0, 4).arrayBuffer());
+          assert(zipHeaderBytes[0] === 0x50 && zipHeaderBytes[1] === 0x4b && zipHeaderBytes[2] === 0x03 && zipHeaderBytes[3] === 0x04, 'Zero-copy ZIP starts with PKZIP local file header signature');
+
+          // Lightbox canvas zeroing on close
+          const lbSrcCanvas = document.createElement('canvas');
+          lbSrcCanvas.width = 64;
+          lbSrcCanvas.height = 48;
+          window.openLightbox({ type: 'canvas', canvas: lbSrcCanvas, title: 'Memory Test' });
+          const lbCanvasEl = document.getElementById('lightboxCanvas');
+          assert(lbCanvasEl && lbCanvasEl.width === 64 && lbCanvasEl.height === 48, 'openLightbox populates #lightboxCanvas dimensions');
+          window.closeLightbox();
+          assert(lbCanvasEl && lbCanvasEl.width === 0 && lbCanvasEl.height === 0, 'closeLightbox zeroes #lightboxCanvas backing store');
+          lbSrcCanvas.width = 0;
+          lbSrcCanvas.height = 0;
+
+          // Tab-switch memory release hook verification
+          assert(typeof window.releaseMemoryForTab === 'function', 'releaseMemoryForTab helper is exported on window');
+          const mockPageCanvas = document.createElement('canvas');
+          mockPageCanvas.className = 'page-canvas';
+          mockPageCanvas.width = 100;
+          mockPageCanvas.height = 140;
+          document.body.appendChild(mockPageCanvas);
+          window.releaseMemoryForTab('remove');
+          assert(mockPageCanvas.width === 0 && mockPageCanvas.height === 0, 'releaseMemoryForTab(remove) evicts all active page canvases');
+          mockPageCanvas.remove();
+
+          // Mobile CSS containment and GPU offload rules in compiled bundle
+          assert(cssContent.includes('contain:layout style paint') && cssContent.includes('content-visibility:auto'), 'Compiled CSS bundle includes grid card layout containment and content-visibility:auto');
+          assert(cssContent.includes('background-attachment:scroll !important'), 'Compiled CSS bundle overrides background-attachment:fixed on mobile viewports');
+          assert(cssContent.includes('backdrop-filter:none !important'), 'Compiled CSS bundle disables expensive per-card backdrop-filter on mobile/touch viewports');
+
+          // Scalar HSL preserve-hue inversion in worker
+          const hueTestBuf = new Uint8ClampedArray([220, 60, 40, 255, 20, 20, 20, 255]).buffer;
+          const hueRes = await window.PDF_TOOLS_WORKER_POOL.runTask('invert', {
+            buffer: hueTestBuf,
+            width: 2,
+            height: 1,
+            mode: 'preserve-hue',
+            returnJpeg: false
+          }, [hueTestBuf]);
+          const hueOut = new Uint8ClampedArray(hueRes.buffer);
+          assert(hueOut.length === 8 && hueOut[4] > 200, 'Scalar HSL invertPixelsPreserveHue flips dark pixel luminance accurately in worker');
         }
 
         const msg = 'ALL_TESTS_COMPLETED_SUCCESSFULLY (' + results.length + ' assertions passed)';

@@ -1,0 +1,12 @@
+.git
+.github
+.gitignore
+.assetsignore
+wrangler.jsonc
+scripts
+scratch
+serverless
+test_suite.html
+README.md
+*.md
+*.py

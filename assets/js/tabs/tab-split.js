@@ -250,6 +250,7 @@ export async function executeSplit(switchTab, handleCompressFileSelected) {
 
         updateProgress(95, 'Building ZIP archive...');
         const zipBlob = createZipArchive(files);
+        if (splitState.outputUrl) URL.revokeObjectURL(splitState.outputUrl);
         splitState.outputBlob = zipBlob;
         splitState.outputUrl = URL.createObjectURL(zipBlob);
 
@@ -276,6 +277,7 @@ export async function executeSplit(switchTab, handleCompressFileSelected) {
         const pdfBytes = await newDoc.save();
 
         const pdfBlob = new Blob([pdfBytes], { type: 'application/pdf' });
+        if (splitState.outputUrl) URL.revokeObjectURL(splitState.outputUrl);
         splitState.outputBlob = pdfBlob;
         splitState.outputUrl = URL.createObjectURL(pdfBlob);
 
@@ -339,6 +341,7 @@ export async function executeSplit(switchTab, handleCompressFileSelected) {
 
       updateProgress(95, 'Packaging split files into ZIP archive...');
       const zipBlob = createZipArchive(files);
+      if (splitState.outputUrl) URL.revokeObjectURL(splitState.outputUrl);
       splitState.outputBlob = zipBlob;
       splitState.outputUrl = URL.createObjectURL(zipBlob);
 
@@ -388,6 +391,7 @@ export async function executeSplit(switchTab, handleCompressFileSelected) {
 
       updateProgress(95, 'Packaging custom split files into ZIP archive...');
       const zipBlob = createZipArchive(files);
+      if (splitState.outputUrl) URL.revokeObjectURL(splitState.outputUrl);
       splitState.outputBlob = zipBlob;
       splitState.outputUrl = URL.createObjectURL(zipBlob);
 

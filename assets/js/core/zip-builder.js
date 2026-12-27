@@ -101,15 +101,7 @@ export function createZipArchive(files) {
   ev.setUint16(20, 0, true);             // comment length
   parts.push(eocd);
 
-  let totalLen = parts.reduce((sum, p) => sum + p.length, 0);
-  const out = new Uint8Array(totalLen);
-  let ptr = 0;
-  for (const p of parts) {
-    out.set(p, ptr);
-    ptr += p.length;
-  }
-
-  return new Blob([out], { type: 'application/zip' });
+  return new Blob(parts, { type: 'application/zip' });
 }
 
 if (typeof window !== 'undefined') {

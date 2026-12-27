@@ -16,17 +16,13 @@ import {
 } from '../core/utils.js';
 import { isValidPdfFile } from '../core/validators.js';
 import { ensureAllPdfEngines, ensurePdfLibLoaded } from '../core/engine-loader.js';
+import { getDeviceProfile } from '../core/device-profile.js';
 
 const MAX_CONCURRENT_THUMBNAILS = 3;
 export const MAX_ACTIVE_CANVASES = 18;
 
 export function getOptimalCanvasBudget() {
-  if (typeof navigator === 'undefined') return 18;
-  const mem = navigator.deviceMemory || 4;
-  const isMobile = typeof window !== 'undefined' && (window.innerWidth <= 768 || /Mobi|Android|iPhone/i.test(navigator.userAgent || ''));
-  if (mem <= 2 || isMobile) return 10;
-  if (mem <= 4) return 14;
-  return 20;
+  return getDeviceProfile().canvasBudget;
 }
 
 export function evictAllCanvases() {
@@ -38,6 +34,11 @@ export function evictAllCanvases() {
       c.width = 0;
       c.height = 0;
       count++;
+      const card = c.closest('.page-card');
+      if (card) {
+        const fallback = card.querySelector('.page-fallback-label');
+        if (fallback) fallback.style.display = 'block';
+      }
     }
   });
   if (removeState && removeState.renderedPages) {
@@ -63,6 +64,31 @@ export function evictPageCanvas(pageNum) {
 export function rehydratePageCanvas(pageNum) {
   if (!removeState.renderedPages.has(pageNum)) {
     queueThumbnailRender(pageNum);
+  }
+}
+
+export function releaseRemoveMemory() {
+  evictAllCanvases();
+  if (removeState.observer) {
+    removeState.observer.disconnect();
+    removeState.observer = null;
+  }
+  removeState.thumbnailQueue = [];
+  if (removeState.pdfDoc && typeof removeState.pdfDoc.destroy === 'function') {
+    removeState.pdfDoc.destroy().catch(() => {});
+  }
+  removeState.pdfDoc = null;
+}
+
+export function restoreRemoveThumbnailsIfNeeded() {
+  if (!removeState.arrayBuffer || removeState.totalPages <= 0) return;
+  if (!removeState.pdfDoc && typeof window !== 'undefined' && window.pdfjsLib) {
+    pdfjsLib.getDocument({ data: new Uint8Array(removeState.arrayBuffer.slice(0)) }).promise
+      .then((doc) => {
+        removeState.pdfDoc = doc;
+        renderPagesGrid();
+      })
+      .catch(() => {});
   }
 }
 
@@ -267,12 +293,10 @@ export function renderPagesGrid() {
         if (!pageNum) return;
 
         if (entry.isIntersecting) {
-          // Pre-render thumbnail 500px before entering viewport
           if (!removeState.renderedPages.has(pageNum)) {
             queueThumbnailRender(pageNum);
           }
         } else {
-          // Virtualize & evict offscreen canvas buffers if document is large and active canvases exceed budget
           const budget = getOptimalCanvasBudget();
           if (removeState.totalPages > 12 && removeState.renderedPages.size > budget) {
             evictPageCanvas(pageNum);
@@ -281,7 +305,7 @@ export function renderPagesGrid() {
       });
     }, {
       root: null,
-      rootMargin: '500px 0px 500px 0px',
+      rootMargin: getDeviceProfile().observerRootMargin,
       threshold: 0.01,
     });
   }
@@ -426,13 +450,19 @@ async function renderPageThumbnail(pageNum) {
   try {
     const page = await removeState.pdfDoc.getPage(pageNum);
     const canvas = document.getElementById(`canvas_page_${pageNum}`);
-    if (!canvas) return;
+    if (!canvas || !canvas.isConnected || !removeState.pdfDoc) return;
 
     const viewport = page.getViewport({ scale: 0.35 });
     canvas.width = viewport.width;
     canvas.height = viewport.height;
     const ctx = canvas.getContext('2d');
     await page.render({ canvasContext: ctx, viewport }).promise;
+
+    if (!canvas.isConnected || !removeState.pdfDoc) {
+      canvas.width = 0;
+      canvas.height = 0;
+      return;
+    }
 
     removeState.renderedPages.add(pageNum);
 
@@ -445,6 +475,17 @@ async function renderPageThumbnail(pageNum) {
     if (card) {
       const fallback = card.querySelector('.page-fallback-label');
       if (fallback) fallback.style.display = 'none';
+    }
+
+    // Enforce active canvas budget even for rapid scrolling on mobile
+    const budget = getOptimalCanvasBudget();
+    if (removeState.totalPages > 12 && removeState.renderedPages.size > budget) {
+      for (const renderedNum of removeState.renderedPages) {
+        if (removeState.renderedPages.size <= budget) break;
+        if (renderedNum !== pageNum) {
+          evictPageCanvas(renderedNum);
+        }
+      }
     }
   } catch (err) {
     console.warn(`Could not render thumbnail for page ${pageNum}:`, err);
