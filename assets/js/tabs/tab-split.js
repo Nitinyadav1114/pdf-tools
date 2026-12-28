@@ -19,6 +19,7 @@ import {
 import { isValidPdfFile } from '../core/validators.js';
 import { createZipArchive } from '../core/zip-builder.js';
 import { ensurePdfLibLoaded } from '../core/engine-loader.js';
+import { yieldToMainThread } from '../core/device-profile.js';
 
 /**
  * Parses grouped ranges like "1-3, 4-6, 7-10" into an array of page arrays
@@ -216,7 +217,8 @@ export async function executeSplit(switchTab, handleCompressFileSelected) {
     if (!window.PDFLib) {
       throw new Error('PDF-Lib library not loaded.');
     }
-    const srcDoc = await PDFLib.PDFDocument.load(splitState.arrayBuffer, { ignoreEncryption: true });
+    const srcDoc = splitState.srcDoc || await PDFLib.PDFDocument.load(splitState.arrayBuffer, { ignoreEncryption: true });
+    splitState.srcDoc = srcDoc;
 
     if (mode === 'extract') {
       const rawInput = splitExtractRangeInput ? splitExtractRangeInput.value.trim() : '';
@@ -246,6 +248,7 @@ export async function executeSplit(switchTab, handleCompressFileSelected) {
             name: `${prefix}_page_${String(p).padStart(3, '0')}.pdf`,
             data: pdfBytes
           });
+          await yieldToMainThread();
         }
 
         updateProgress(95, 'Building ZIP archive...');
@@ -337,6 +340,7 @@ export async function executeSplit(switchTab, handleCompressFileSelected) {
           name: `${prefix}_part_${String(i + 1).padStart(2, '0')}_pages_${chunk[0]}-${chunk[chunk.length - 1]}.pdf`,
           data: bytes
         });
+        await yieldToMainThread();
       }
 
       updateProgress(95, 'Packaging split files into ZIP archive...');
@@ -387,6 +391,7 @@ export async function executeSplit(switchTab, handleCompressFileSelected) {
           name: `${prefix}_group_${String(i + 1).padStart(2, '0')}_${rangeLabel}.pdf`,
           data: bytes
         });
+        await yieldToMainThread();
       }
 
       updateProgress(95, 'Packaging custom split files into ZIP archive...');

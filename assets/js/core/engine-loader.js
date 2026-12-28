@@ -283,6 +283,57 @@ export function ensurePdfJsLoaded(options = {}) {
   return pdfJsPromise;
 }
 
+let sortablePromise = null;
+export const SORTABLE_PATH = getVendorPath('../../vendor/sortable.min.js');
+
+/**
+ * Dynamically loads SortableJS only when a drag-reorder tab (merge/remove/images) needs it.
+ * @returns {Promise<any>}
+ */
+export function ensureSortableLoaded() {
+  if (typeof window === 'undefined') return Promise.resolve(null);
+  if (window.Sortable) return Promise.resolve(window.Sortable);
+  if (sortablePromise) return sortablePromise;
+
+  sortablePromise = new Promise((resolve, reject) => {
+    const existing = document.getElementById('sortable-js-engine') || document.querySelector('script[src*="sortable.min.js"]');
+    if (existing) {
+      if (window.Sortable) {
+        resolve(window.Sortable);
+        return;
+      }
+      existing.addEventListener('load', () => resolve(window.Sortable), { once: true });
+      existing.addEventListener('error', (err) => {
+        sortablePromise = null;
+        reject(err);
+      }, { once: true });
+      return;
+    }
+
+    const script = document.createElement('script');
+    script.id = 'sortable-js-engine';
+    script.src = SORTABLE_PATH;
+    script.async = true;
+    script.integrity = 'sha384-BSxuMLxX+FCbTdYec3TbXlnMGEEM2QXTFdtDaveen71o+jswm2J36+xFqp8k4VHM';
+    script.crossOrigin = 'anonymous';
+    script.onload = () => {
+      if (window.Sortable) resolve(window.Sortable);
+      else {
+        sortablePromise = null;
+        reject(new Error('Sortable loaded without global window.Sortable'));
+      }
+    };
+    script.onerror = (err) => {
+      sortablePromise = null;
+      script.remove();
+      reject(err);
+    };
+    (document.head || document.body || document.documentElement).appendChild(script);
+  });
+
+  return sortablePromise;
+}
+
 /**
  * Ensures both PDF-Lib and PDF.js engines are fully loaded and ready.
  *
@@ -307,11 +358,13 @@ export function preloadEngineForTool(toolName) {
   switch (toolName) {
     case 'merge':
     case 'remove':
+      return Promise.all([ensureAllPdfEngines(), ensureSortableLoaded().catch(() => null)]);
     case 'slides':
     case 'invert':
     case 'compress':
       return ensureAllPdfEngines();
     case 'images':
+      return Promise.all([ensurePdfLibLoaded(), ensureSortableLoaded().catch(() => null)]);
     case 'split':
       return ensurePdfLibLoaded();
     case 'pdftoimages':
@@ -322,12 +375,11 @@ export function preloadEngineForTool(toolName) {
 }
 
 /**
- * Setup hover and idle preloading listeners across the page.
+ * Setup single delegated hover/focus preloading listener across the page (zero per-card listener overhead).
  */
 export function initEnginePreloader() {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
 
-  // 1. Idle background preload after main content is interactive (skipped on Save-Data / low-RAM mobile)
   const scheduleIdlePreload = () => {
     const profile = getDeviceProfile();
     if (!profile.allowIdlePreload) return;
@@ -352,38 +404,29 @@ export function initEnginePreloader() {
     window.addEventListener('load', scheduleIdlePreload, { once: true });
   }
 
-  // 2. Interactive hover/touch/focus listeners on tool cards & nav tabs
-  const attachPreloadListeners = () => {
-    // Nav tab buttons
-    document.querySelectorAll('.nav-tab').forEach((tabEl) => {
-      const tabName = tabEl.dataset.tab;
-      if (!tabName || tabName === 'home') return;
-      ['mouseenter', 'touchstart', 'focus'].forEach((evt) => {
-        tabEl.addEventListener(evt, () => preloadEngineForTool(tabName), { once: true, passive: true });
-      });
-    });
+  if (!document._engineDelegatedPreloadBound) {
+    document._engineDelegatedPreloadBound = true;
+    const handlePrefetchIntent = (e) => {
+      if (e.pointerType === 'touch') return;
+      const target = e.target;
+      if (!target || typeof target.closest !== 'function') return;
 
-    // Tool cards on Home hub
-    document.querySelectorAll('[data-launch-tab]').forEach((cardEl) => {
-      const tabName = cardEl.dataset.launchTab;
-      if (!tabName) return;
-      ['mouseenter', 'touchstart', 'focus'].forEach((evt) => {
-        cardEl.addEventListener(evt, () => preloadEngineForTool(tabName), { once: true, passive: true });
-      });
-    });
+      const tabTrigger = target.closest('[data-tab], [data-launch-tab]');
+      if (tabTrigger) {
+        const tabName = tabTrigger.dataset.tab || tabTrigger.dataset.launchTab;
+        if (tabName && tabName !== 'home' && !preloadedTools.has(tabName)) {
+          preloadEngineForTool(tabName).catch(() => {});
+        }
+        return;
+      }
 
-    // Dropzones across the entire app
-    document.querySelectorAll('.dropzone, .universal-dropzone').forEach((dropzoneEl) => {
-      ['mouseenter', 'dragenter', 'dragover', 'touchstart'].forEach((evt) => {
-        dropzoneEl.addEventListener(evt, () => ensureAllPdfEngines().catch(() => {}), { once: true, passive: true });
-      });
-    });
-  };
+      if (target.closest('.dropzone, .universal-dropzone')) {
+        ensureAllPdfEngines().catch(() => {});
+      }
+    };
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', attachPreloadListeners, { once: true });
-  } else {
-    attachPreloadListeners();
+    document.addEventListener('pointerover', handlePrefetchIntent, { passive: true });
+    document.addEventListener('focusin', handlePrefetchIntent, { passive: true });
   }
 }
 
@@ -391,6 +434,7 @@ export function initEnginePreloader() {
 if (typeof window !== 'undefined') {
   window.ensurePdfLibLoaded = ensurePdfLibLoaded;
   window.ensurePdfJsLoaded = ensurePdfJsLoaded;
+  window.ensureSortableLoaded = ensureSortableLoaded;
   window.ensureAllPdfEngines = ensureAllPdfEngines;
   window.preloadEngineForTool = preloadEngineForTool;
   window.initEnginePreloader = initEnginePreloader;

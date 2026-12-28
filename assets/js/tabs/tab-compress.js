@@ -14,6 +14,13 @@ import {
 } from '../core/utils.js';
 import { isValidPdfFile } from '../core/validators.js';
 import { ensureAllPdfEngines, ensurePdfJsLoaded } from '../core/engine-loader.js';
+import {
+  getDeviceProfile,
+  getPdfDocumentOptions,
+  safeCleanupPdfPage,
+  yieldToMainThread,
+  promptMobileJobSafety
+} from '../core/device-profile.js';
 
 function safeDestroyPdfProxy(doc) {
   if (doc && typeof doc.destroy === 'function') {
@@ -53,6 +60,7 @@ export async function handleCompressFileSelected(file) {
 
   let pdfjsDoc = null;
   try {
+    releaseCompressMemory();
     const arrayBuffer = await file.arrayBuffer();
 
     await ensurePdfJsLoaded().catch(() => {});
@@ -61,7 +69,7 @@ export async function handleCompressFileSelected(file) {
     }
     try {
       const bufferCopy = new Uint8Array(arrayBuffer.slice(0));
-      pdfjsDoc = await pdfjsLib.getDocument({ data: bufferCopy }).promise;
+      pdfjsDoc = await pdfjsLib.getDocument(getPdfDocumentOptions(bufferCopy)).promise;
     } catch (loadErr) {
       if (isPasswordProtectedError(loadErr)) {
         showToast('🔒 Document is encrypted. Please remove password protection before compressing.', 'error');
@@ -74,8 +82,16 @@ export async function handleCompressFileSelected(file) {
     compressState.arrayBuffer = arrayBuffer;
     compressState.totalPages = pdfjsDoc.numPages;
     compressState.previewPageNum = 1;
-    safeDestroyPdfProxy(pdfjsDoc);
-    pdfjsDoc = null;
+
+    const previewDetails = document.getElementById('compressPreviewDetails');
+    const shouldRenderNow = Boolean(previewDetails && previewDetails.open);
+    if (shouldRenderNow) {
+      compressState.pdfDoc = pdfjsDoc;
+      pdfjsDoc = null;
+    } else {
+      safeDestroyPdfProxy(pdfjsDoc);
+      pdfjsDoc = null;
+    }
 
     if (elements.compressFileName) elements.compressFileName.textContent = file.name;
     if (elements.compressPageCount) elements.compressPageCount.textContent = `${compressState.totalPages} page${compressState.totalPages > 1 ? 's' : ''}`;
@@ -91,7 +107,13 @@ export async function handleCompressFileSelected(file) {
     if (elements.compressResultCard) elements.compressResultCard.classList.add('hidden');
 
     updateCompressHintAndPresetUI();
-    await renderCompressComparisonPreview();
+    if (shouldRenderNow) {
+      await renderCompressComparisonPreview();
+    } else {
+      if (elements.compressPageNavText) {
+        elements.compressPageNavText.textContent = `Page 1 of ${compressState.totalPages}`;
+      }
+    }
   } catch (err) {
     console.error('Error loading PDF for compression:', err);
     showToast('Failed to load PDF: ' + (err.message || 'Unknown error'), 'error');
@@ -190,16 +212,18 @@ export async function renderCompressComparisonPreview() {
   if (elements.compressPrevPageBtn) elements.compressPrevPageBtn.disabled = compressState.previewPageNum <= 1;
   if (elements.compressNextPageBtn) elements.compressNextPageBtn.disabled = compressState.previewPageNum >= compressState.totalPages;
 
-  let pdfjsDoc = null;
+  let page = null;
   let offCanvas = null;
   try {
     await ensurePdfJsLoaded().catch(() => {});
-    const bufferCopy = new Uint8Array(compressState.arrayBuffer.slice(0));
-    pdfjsDoc = await pdfjsLib.getDocument({ data: bufferCopy }).promise;
+    if (!compressState.pdfDoc) {
+      const bufferCopy = new Uint8Array(compressState.arrayBuffer.slice(0));
+      compressState.pdfDoc = await pdfjsLib.getDocument(getPdfDocumentOptions(bufferCopy)).promise;
+    }
 
-    if (currentRenderId !== compressState.activeRenderId) return;
+    if (currentRenderId !== compressState.activeRenderId || !compressState.pdfDoc) return;
 
-    const page = await pdfjsDoc.getPage(compressState.previewPageNum);
+    page = await compressState.pdfDoc.getPage(compressState.previewPageNum);
     const standardViewport = page.getViewport({ scale: 1.0 });
 
     if (elements.compressOriginalCanvas) {
@@ -225,6 +249,7 @@ export async function renderCompressComparisonPreview() {
         prevCtx.drawImage(elements.compressOriginalCanvas, 0, 0);
         if (elements.compressPreviewBadgeText) elements.compressPreviewBadgeText.textContent = 'Lossless Stream (100% Bit-Exact)';
       } else {
+        const profile = getDeviceProfile();
         let simScale = 1.8;
         let simQuality = 0.80;
         let badgeLabel = 'Visually Lossless (~180 DPI)';
@@ -237,6 +262,9 @@ export async function renderCompressComparisonPreview() {
           simScale = 1.0;
           simQuality = 0.52;
           badgeLabel = 'Email Optimized (~100 DPI)';
+        }
+        if (simScale > profile.maxCompressScale) {
+          simScale = profile.maxCompressScale;
         }
 
         const simViewport = page.getViewport({ scale: simScale });
@@ -282,11 +310,11 @@ export async function renderCompressComparisonPreview() {
   } catch (err) {
     console.error('Error rendering compression preview:', err);
   } finally {
+    safeCleanupPdfPage(page);
     if (offCanvas) {
       offCanvas.width = 0;
       offCanvas.height = 0;
     }
-    safeDestroyPdfProxy(pdfjsDoc);
     if (currentRenderId === compressState.activeRenderId) {
       if (elements.compressOriginalSpinner) elements.compressOriginalSpinner.classList.add('hidden');
       if (elements.compressPreviewSpinner) elements.compressPreviewSpinner.classList.add('hidden');
@@ -302,6 +330,21 @@ export async function executeCompressPDF() {
     showToast('No PDF file loaded or PDF engines are not ready.', 'warning');
     return;
   }
+
+  let allowUncappedScale = false;
+  if (compressState.preset !== 'lossless') {
+    const profile = getDeviceProfile();
+    const safetyChoice = await promptMobileJobSafety({
+      fileSizeBytes: compressState.file ? compressState.file.size : compressState.arrayBuffer.byteLength,
+      pageCount: compressState.totalPages,
+      safeCapLabel: `Max ${profile.maxCompressScale}x Scale + Page Cleanup`
+    });
+    if (safetyChoice === 'cancel') return;
+    allowUncappedScale = safetyChoice === 'uncapped';
+  }
+
+  // Reclaim any open preview doc & canvas before starting full document compression
+  releaseCompressMemory();
 
   elements.executeCompressBtn.disabled = true;
   compressState.isCancelled = false;
@@ -332,6 +375,7 @@ export async function executeCompressPDF() {
         updateFieldAppearances: false,
       });
     } else {
+      const profile = getDeviceProfile();
       let scaleMultiplier = 1.8;
       let jpegQuality = 0.80;
 
@@ -343,15 +387,24 @@ export async function executeCompressPDF() {
         jpegQuality = 0.52;
       }
 
-      setCompressProgress(12, 'Loading document pages...');
-      const srcDoc = await PDFDocument.load(compressState.arrayBuffer, { ignoreEncryption: true });
+      if (!allowUncappedScale && scaleMultiplier > profile.maxCompressScale) {
+        scaleMultiplier = profile.maxCompressScale;
+        if (typeof showToast === 'function') {
+          showToast(`Mobile stability: capped render scale to ${scaleMultiplier}x.`, 'info');
+        }
+      }
+
+      setCompressProgress(12, 'Reading page dimensions...');
+      let srcDoc = await PDFDocument.load(compressState.arrayBuffer, { ignoreEncryption: true });
+      const pageSizes = srcDoc.getPages().map((p) => p.getSize());
+      srcDoc = null; // Allow GC to free full PDF-Lib source AST immediately
       if (compressState.isCancelled) throw new Error('OPERATION_CANCELLED');
 
       const outDoc = await PDFDocument.create();
-      const totalPages = compressState.totalPages;
+      const totalPages = compressState.totalPages || pageSizes.length;
 
       const bufferClone = new Uint8Array(compressState.arrayBuffer.slice(0));
-      let pdfjsDoc = await pdfjsLib.getDocument({ data: bufferClone }).promise;
+      let pdfjsDoc = await pdfjsLib.getDocument(getPdfDocumentOptions(bufferClone)).promise;
       try {
         const workerReady = appWorkerPool ? await appWorkerPool.init().catch(() => false) : false;
 
@@ -362,58 +415,72 @@ export async function executeCompressPDF() {
           const stepProgress = Math.round(15 + (pageIdx / totalPages) * 75);
           setCompressProgress(stepProgress, `Compressing page ${pageNum} of ${totalPages}...`);
 
-          const srcPage = srcDoc.getPage(pageIdx);
-          const { width: origWidth, height: origHeight } = srcPage.getSize();
+          const { width: origWidth, height: origHeight } = pageSizes[pageIdx];
 
-          const pdfjsPage = await pdfjsDoc.getPage(pageNum);
-          const viewport = pdfjsPage.getViewport({ scale: scaleMultiplier });
+          let pdfjsPage = null;
+          try {
+            pdfjsPage = await pdfjsDoc.getPage(pageNum);
+            const viewport = pdfjsPage.getViewport({ scale: scaleMultiplier });
 
-          offCanvas.width = viewport.width;
-          offCanvas.height = viewport.height;
-          offCtx.fillStyle = '#ffffff';
-          offCtx.fillRect(0, 0, viewport.width, viewport.height);
+            offCanvas.width = viewport.width;
+            offCanvas.height = viewport.height;
+            offCtx.fillStyle = '#ffffff';
+            offCtx.fillRect(0, 0, viewport.width, viewport.height);
 
-          await pdfjsPage.render({ canvasContext: offCtx, viewport }).promise;
-          if (compressState.isCancelled) throw new Error('OPERATION_CANCELLED');
+            await pdfjsPage.render({ canvasContext: offCtx, viewport }).promise;
+            if (compressState.isCancelled) throw new Error('OPERATION_CANCELLED');
 
-          let embeddedImage = null;
-          if (workerReady && appWorkerPool.isAvailable && appWorkerPool.hasOffscreenCanvas !== false) {
-            try {
-              const imgData = offCtx.getImageData(0, 0, viewport.width, viewport.height);
-              const rawBuffer = imgData.data.buffer;
-              const res = await appWorkerPool.runTask('compress-resample', {
-                buffer: rawBuffer,
-                width: viewport.width,
-                height: viewport.height,
-                quality: jpegQuality
-              }, [rawBuffer]);
+            let embeddedImage = null;
+            if (workerReady && appWorkerPool.isAvailable && appWorkerPool.hasOffscreenCanvas !== false) {
+              try {
+                let res = null;
+                if (typeof createImageBitmap === 'function') {
+                  const bitmap = await createImageBitmap(offCanvas);
+                  res = await appWorkerPool.runTask('compress-resample', {
+                    bitmap,
+                    quality: jpegQuality
+                  }, [bitmap]);
+                } else {
+                  const imgData = offCtx.getImageData(0, 0, viewport.width, viewport.height);
+                  const rawBuffer = imgData.data.buffer;
+                  res = await appWorkerPool.runTask('compress-resample', {
+                    buffer: rawBuffer,
+                    width: viewport.width,
+                    height: viewport.height,
+                    quality: jpegQuality
+                  }, [rawBuffer]);
+                }
 
-              if (res && res.jpegBuffer) {
-                const jpegBytes = new Uint8Array(res.jpegBuffer);
-                embeddedImage = await outDoc.embedJpg(jpegBytes);
+                if (res && res.jpegBuffer) {
+                  const jpegBytes = new Uint8Array(res.jpegBuffer);
+                  embeddedImage = await outDoc.embedJpg(jpegBytes);
+                }
+              } catch (wErr) {
+                console.warn('[Worker] Compress page task fallback:', wErr);
               }
-            } catch (wErr) {
-              console.warn('[Worker] Compress page task fallback:', wErr);
             }
+
+            if (!embeddedImage) {
+              const blob = await new Promise((resolve) => offCanvas.toBlob(resolve, 'image/jpeg', jpegQuality));
+              if (!blob) throw new Error('Failed to encode compressed page image');
+              const jpegBytes = new Uint8Array(await blob.arrayBuffer());
+              embeddedImage = await outDoc.embedJpg(jpegBytes);
+            }
+
+            const outPage = outDoc.addPage([origWidth, origHeight]);
+            outPage.drawImage(embeddedImage, {
+              x: 0,
+              y: 0,
+              width: origWidth,
+              height: origHeight,
+            });
+          } finally {
+            safeCleanupPdfPage(pdfjsPage);
+            offCanvas.width = 0;
+            offCanvas.height = 0;
           }
 
-          if (!embeddedImage) {
-            const blob = await new Promise((resolve) => offCanvas.toBlob(resolve, 'image/jpeg', jpegQuality));
-            if (!blob) throw new Error('Failed to encode compressed page image');
-            const jpegBytes = new Uint8Array(await blob.arrayBuffer());
-            embeddedImage = await outDoc.embedJpg(jpegBytes);
-          }
-
-          offCanvas.width = 0;
-          offCanvas.height = 0;
-
-          const outPage = outDoc.addPage([origWidth, origHeight]);
-          outPage.drawImage(embeddedImage, {
-            x: 0,
-            y: 0,
-            width: origWidth,
-            height: origHeight,
-          });
+          await yieldToMainThread();
         }
       } finally {
         safeDestroyPdfProxy(pdfjsDoc);
@@ -555,9 +622,6 @@ export function initCompressTab(switchTab) {
       e.stopPropagation();
       compressDragCounter = 0;
       compressDropzone.classList.remove('drag-active');
-    });
-
-    compressDropzone.addEventListener('drop', (e) => {
       if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
         handleCompressFileSelected(e.dataTransfer.files[0]);
       }
@@ -566,26 +630,27 @@ export function initCompressTab(switchTab) {
 
   if (compressChangeFileBtn) compressChangeFileBtn.addEventListener('click', resetCompressWorkspace);
 
+  const previewDetails = document.getElementById('compressPreviewDetails');
+  if (previewDetails) {
+    previewDetails.addEventListener('toggle', () => {
+      if (previewDetails.open) {
+        renderCompressComparisonPreview();
+      } else {
+        releaseCompressMemory();
+      }
+    });
+  }
+
+  // Listen once on radio change rather than duplicating on both label click & radio change
   const compressPresetRadios = document.querySelectorAll('input[name="compressPreset"]');
   compressPresetRadios.forEach((radio) => {
     radio.addEventListener('change', () => {
       if (radio.checked) {
         compressState.preset = radio.value;
         updateCompressHintAndPresetUI();
-        renderCompressComparisonPreview();
-      }
-    });
-  });
-
-  const compressChoiceCards = document.querySelectorAll('#compressWorkspaceSection .preset-choice-card');
-  compressChoiceCards.forEach((card) => {
-    card.addEventListener('click', () => {
-      const radio = card.querySelector('input[type="radio"]');
-      if (radio) {
-        radio.checked = true;
-        compressState.preset = radio.value;
-        updateCompressHintAndPresetUI();
-        renderCompressComparisonPreview();
+        if (previewDetails && previewDetails.open) {
+          renderCompressComparisonPreview();
+        }
       }
     });
   });

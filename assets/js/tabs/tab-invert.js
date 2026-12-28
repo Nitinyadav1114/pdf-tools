@@ -15,7 +15,13 @@ import {
 } from '../core/utils.js';
 import { isValidPdfFile } from '../core/validators.js';
 import { ensureAllPdfEngines, ensurePdfJsLoaded } from '../core/engine-loader.js';
-import { getDeviceProfile } from '../core/device-profile.js';
+import {
+  getDeviceProfile,
+  getPdfDocumentOptions,
+  safeCleanupPdfPage,
+  yieldToMainThread,
+  promptMobileJobSafety,
+} from '../core/device-profile.js';
 
 function safeDestroyPdfProxy(doc) {
   if (doc && typeof doc.destroy === 'function') {
@@ -77,10 +83,12 @@ export async function handleInvertFileSelected(file) {
       let pdfjsDoc = null;
       try {
         const bufferCopy = new Uint8Array(arrayBuffer.slice(0));
-        pdfjsDoc = await pdfjsLib.getDocument({ data: bufferCopy }).promise;
+        pdfjsDoc = await pdfjsLib.getDocument(getPdfDocumentOptions(bufferCopy)).promise;
         invertState.totalPages = pdfjsDoc.numPages;
-      } finally {
+        invertState.pdfDoc = pdfjsDoc;
+      } catch (docErr) {
         safeDestroyPdfProxy(pdfjsDoc);
+        throw docErr;
       }
     } else if (window.PDFLib) {
       const doc = await PDFLib.PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
@@ -95,7 +103,10 @@ export async function handleInvertFileSelected(file) {
 
     invertState.previewPageNum = 1;
     updateInvertNavButtons();
-    await renderInvertComparisonPreview();
+    const previewDetails = document.getElementById('invertPreviewDetails');
+    if (previewDetails?.open) {
+      await renderInvertComparisonPreview();
+    }
     updateInvertHint();
   } catch (err) {
     if (isPasswordProtectedError(err)) {
@@ -166,58 +177,53 @@ export function isPageDark(data) {
   return avgLuma < 128;
 }
 
-function rgbToHsl(r, g, b) {
-  r /= 255;
-  g /= 255;
-  b /= 255;
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  let h = 0, s = 0, l = (max + min) / 2;
-  if (max !== min) {
-    const d = max - min;
-    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-    switch (max) {
-      case r: h = (g - b) / d + (g < b ? 6 : 0); break;
-      case g: h = (b - r) / d + 2; break;
-      case b: h = (r - g) / d + 4; break;
-    }
-    h /= 6;
-  }
-  return [h, s, l];
-}
-
-function hslToRgb(h, s, l) {
-  if (s === 0) {
-    const val = Math.round(l * 255);
-    return [val, val, val];
-  }
-  const hue2rgb = (p, q, t) => {
-    if (t < 0) t += 1;
-    if (t > 1) t -= 1;
-    if (t < 1 / 6) return p + (q - p) * 6 * t;
-    if (t < 1 / 2) return q;
-    if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
-    return p;
-  };
-  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
-  const p = 2 * l - q;
-  const r = Math.round(hue2rgb(p, q, h + 1 / 3) * 255);
-  const g = Math.round(hue2rgb(p, q, h) * 255);
-  const b = Math.round(hue2rgb(p, q, h - 1 / 3) * 255);
-  return [r, g, b];
+function hue2rgb(p, q, t) {
+  if (t < 0) t += 1;
+  if (t > 1) t -= 1;
+  if (t < 1 / 6) return p + (q - p) * 6 * t;
+  if (t < 1 / 2) return q;
+  if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+  return p;
 }
 
 export function invertPixelsPreserveHue(data) {
   const len = data.length;
   for (let i = 0; i < len; i += 4) {
-    const r = data[i];
-    const g = data[i + 1];
-    const b = data[i + 2];
-    const [h, s, l] = rgbToHsl(r, g, b);
-    const [r2, g2, b2] = hslToRgb(h, s, 1 - l);
-    data[i] = r2;
-    data[i + 1] = g2;
-    data[i + 2] = b2;
+    const r = data[i] / 255;
+    const g = data[i + 1] / 255;
+    const b = data[i + 2] / 255;
+
+    const max = r > g ? (r > b ? r : b) : (g > b ? g : b);
+    const min = r < g ? (r < b ? r : b) : (g < b ? g : b);
+    const invL = 1 - (max + min) * 0.5;
+
+    if (max === min) {
+      const gray = Math.round(invL * 255);
+      data[i] = gray;
+      data[i + 1] = gray;
+      data[i + 2] = gray;
+      continue;
+    }
+
+    const d = max - min;
+    const l = (max + min) * 0.5;
+    const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+
+    let h = 0;
+    if (max === r) {
+      h = (g - b) / d + (g < b ? 6 : 0);
+    } else if (max === g) {
+      h = (b - r) / d + 2;
+    } else {
+      h = (r - g) / d + 4;
+    }
+    h /= 6;
+
+    const q = invL < 0.5 ? invL * (1 + s) : invL + s - invL * s;
+    const p = 2 * invL - q;
+    data[i] = Math.round(hue2rgb(p, q, h + 1 / 3) * 255);
+    data[i + 1] = Math.round(hue2rgb(p, q, h) * 255);
+    data[i + 2] = Math.round(hue2rgb(p, q, h - 1 / 3) * 255);
   }
 }
 
@@ -245,18 +251,26 @@ export async function renderInvertComparisonPreview() {
   if (elements.invertOriginalSpinner) elements.invertOriginalSpinner.classList.remove('hidden');
   if (elements.invertPreviewSpinner) elements.invertPreviewSpinner.classList.remove('hidden');
 
-  let pdf = null;
+  let page = null;
   try {
-    const bufferClone = new Uint8Array(invertState.arrayBuffer.slice(0));
-    const loadingTask = pdfjsLib.getDocument({ data: bufferClone });
-    pdf = await loadingTask.promise;
-    if (renderId !== invertState.activeRenderId) return;
+    let pdf = invertState.pdfDoc;
+    if (!pdf) {
+      const bufferClone = new Uint8Array(invertState.arrayBuffer.slice(0));
+      const loadingTask = pdfjsLib.getDocument(getPdfDocumentOptions(bufferClone));
+      pdf = await loadingTask.promise;
+      if (renderId !== invertState.activeRenderId) {
+        safeDestroyPdfProxy(pdf);
+        return;
+      }
+      invertState.pdfDoc = pdf;
+    }
 
     const pageNum = Math.max(1, Math.min(invertState.previewPageNum, pdf.numPages));
-    const page = await pdf.getPage(pageNum);
+    page = await pdf.getPage(pageNum);
     if (renderId !== invertState.activeRenderId) return;
 
-    const viewport = page.getViewport({ scale: 1.5 });
+    const previewScale = getDeviceProfile().isMobile ? 1.15 : 1.5;
+    const viewport = page.getViewport({ scale: previewScale });
 
     if (elements.invertOriginalCanvas) {
       elements.invertOriginalCanvas.width = viewport.width;
@@ -279,7 +293,7 @@ export async function renderInvertComparisonPreview() {
       console.error('Error rendering comparison preview:', err);
     }
   } finally {
-    safeDestroyPdfProxy(pdf);
+    safeCleanupPdfPage(page);
     if (renderId === invertState.activeRenderId) {
       if (elements.invertOriginalSpinner) elements.invertOriginalSpinner.classList.add('hidden');
       if (elements.invertPreviewSpinner) elements.invertPreviewSpinner.classList.add('hidden');
@@ -389,6 +403,35 @@ export async function executeInvertPdf() {
     return;
   }
 
+  const totalPages = invertState.totalPages;
+  let pagesToInvertSet = new Set();
+  if (invertState.pagesMode === 'custom' && invertState.customPages.trim()) {
+    pagesToInvertSet = parsePageInput(invertState.customPages, totalPages);
+    if (pagesToInvertSet.size === 0) {
+      for (let p = 1; p <= totalPages; p++) pagesToInvertSet.add(p);
+    }
+  } else {
+    for (let p = 1; p <= totalPages; p++) pagesToInvertSet.add(p);
+  }
+
+  let scaleMultiplier = 2.0;
+  if (invertState.quality === 'ultra') scaleMultiplier = 3.0;
+  else if (invertState.quality === 'standard') scaleMultiplier = 1.5;
+
+  const deviceProfile = getDeviceProfile();
+  const safetyDecision = await promptMobileJobSafety({
+    fileSizeBytes: invertState.file?.size || invertState.arrayBuffer?.byteLength || 0,
+    pageCount: pagesToInvertSet.size,
+    safeCapLabel: `Cap DPI at ${deviceProfile.maxInvertScale}x + Page Cleanup`,
+  });
+  if (safetyDecision === 'cancel') return;
+  if (safetyDecision === 'safe' && scaleMultiplier > deviceProfile.maxInvertScale) {
+    scaleMultiplier = deviceProfile.maxInvertScale;
+    if (typeof showToast === 'function') {
+      showToast(`Optimized render DPI to ${deviceProfile.maxInvertScale}x for mobile memory safety.`, 'info');
+    }
+  }
+
   elements.executeInvertBtn.disabled = true;
   invertState.isCancelled = false;
   if (elements.invertProgressContainer) elements.invertProgressContainer.classList.remove('hidden');
@@ -402,41 +445,27 @@ export async function executeInvertPdf() {
     if (invertState.isCancelled) throw new Error('OPERATION_CANCELLED');
 
     const { PDFDocument } = window.PDFLib;
-    const totalPages = invertState.totalPages;
 
-    let pagesToInvertSet = new Set();
-    if (invertState.pagesMode === 'custom' && invertState.customPages.trim()) {
-      pagesToInvertSet = parsePageInput(invertState.customPages, totalPages);
-      if (pagesToInvertSet.size === 0) {
-        for (let p = 1; p <= totalPages; p++) pagesToInvertSet.add(p);
-      }
-    } else {
-      for (let p = 1; p <= totalPages; p++) pagesToInvertSet.add(p);
-    }
-
-    let scaleMultiplier = 2.0;
-    if (invertState.quality === 'ultra') scaleMultiplier = 3.0;
-    else if (invertState.quality === 'standard') scaleMultiplier = 1.5;
-
-    const deviceProfile = getDeviceProfile();
-    if (scaleMultiplier > deviceProfile.maxInvertScale) {
-      scaleMultiplier = deviceProfile.maxInvertScale;
-      if (typeof showToast === 'function') {
-        showToast('Optimized render DPI to 2.0x for mobile memory safety.', 'info');
-      }
-    }
-
-    // Release preview pixel cache before starting full document export
-    invertState.originalCanvasCache = null;
+    // Release preview proxy and pixel cache before starting full document export
+    releaseInvertMemory();
 
     setInvertProgress(12, 'Loading source pages...');
-    const srcDoc = await PDFDocument.load(invertState.arrayBuffer, { ignoreEncryption: true });
+    const allPagesInverted = pagesToInvertSet.size === totalPages;
+    let srcDoc = await PDFDocument.load(invertState.arrayBuffer, { ignoreEncryption: true });
     if (invertState.isCancelled) throw new Error('OPERATION_CANCELLED');
+
+    const pageSizes = Array.from({ length: totalPages }, (_, idx) => {
+      const { width, height } = srcDoc.getPage(idx).getSize();
+      return { width, height };
+    });
+    if (allPagesInverted) {
+      srcDoc = null;
+    }
 
     const outDoc = await PDFDocument.create();
 
     const bufferClone = new Uint8Array(invertState.arrayBuffer.slice(0));
-    let pdfjsDoc = await pdfjsLib.getDocument({ data: bufferClone }).promise;
+    let pdfjsDoc = await pdfjsLib.getDocument(getPdfDocumentOptions(bufferClone)).promise;
 
     const canvasToJpegBytes = async (canvas, quality = 0.92) => {
       const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
@@ -454,62 +483,63 @@ export async function executeInvertPdf() {
         const stepProgress = Math.round(15 + (pageIdx / totalPages) * 75);
         setInvertProgress(stepProgress, `Inverting page ${pageNum} of ${totalPages}...`);
 
-        const srcPage = srcDoc.getPage(pageIdx);
-        const { width: origWidth, height: origHeight } = srcPage.getSize();
+        const { width: origWidth, height: origHeight } = pageSizes[pageIdx];
 
         if (pagesToInvertSet.has(pageNum)) {
-          const pdfjsPage = await pdfjsDoc.getPage(pageNum);
-          const viewport = pdfjsPage.getViewport({ scale: scaleMultiplier });
-
-          offCanvas.width = viewport.width;
-          offCanvas.height = viewport.height;
-          offCtx.fillStyle = '#ffffff';
-          offCtx.fillRect(0, 0, viewport.width, viewport.height);
-
-          await pdfjsPage.render({ canvasContext: offCtx, viewport }).promise;
-          if (invertState.isCancelled) throw new Error('OPERATION_CANCELLED');
-
+          let pdfjsPage = null;
           let embeddedImage = null;
+          try {
+            pdfjsPage = await pdfjsDoc.getPage(pageNum);
+            const viewport = pdfjsPage.getViewport({ scale: scaleMultiplier });
 
-          if (workerReady && appWorkerPool.isAvailable) {
-            try {
-              const imgData = offCtx.getImageData(0, 0, viewport.width, viewport.height);
-              const rawBuffer = imgData.data.buffer;
-              const res = await appWorkerPool.runTask('invert', {
-                buffer: rawBuffer,
-                width: viewport.width,
-                height: viewport.height,
-                mode: invertState.mode,
-                returnJpeg: appWorkerPool.hasOffscreenCanvas !== false,
-                quality: 0.92
-              }, [rawBuffer]);
+            offCanvas.width = viewport.width;
+            offCanvas.height = viewport.height;
+            offCtx.fillStyle = '#ffffff';
+            offCtx.fillRect(0, 0, viewport.width, viewport.height);
 
-              if (res && res.jpegBuffer) {
-                const jpegBytes = new Uint8Array(res.jpegBuffer);
-                embeddedImage = await outDoc.embedJpg(jpegBytes);
-              } else if (res && res.buffer) {
-                const invImgData = new ImageData(new Uint8ClampedArray(res.buffer), viewport.width, viewport.height);
-                offCtx.putImageData(invImgData, 0, 0);
-                const jpegBytes = await canvasToJpegBytes(offCanvas, 0.92);
-                embeddedImage = await outDoc.embedJpg(jpegBytes);
+            await pdfjsPage.render({ canvasContext: offCtx, viewport }).promise;
+            if (invertState.isCancelled) throw new Error('OPERATION_CANCELLED');
+
+            if (workerReady && appWorkerPool.isAvailable) {
+              try {
+                const imgData = offCtx.getImageData(0, 0, viewport.width, viewport.height);
+                const rawBuffer = imgData.data.buffer;
+                const res = await appWorkerPool.runTask('invert', {
+                  buffer: rawBuffer,
+                  width: viewport.width,
+                  height: viewport.height,
+                  mode: invertState.mode,
+                  returnJpeg: appWorkerPool.hasOffscreenCanvas !== false,
+                  quality: 0.92
+                }, [rawBuffer]);
+
+                if (res && res.jpegBuffer) {
+                  const jpegBytes = new Uint8Array(res.jpegBuffer);
+                  embeddedImage = await outDoc.embedJpg(jpegBytes);
+                } else if (res && res.buffer) {
+                  const invImgData = new ImageData(new Uint8ClampedArray(res.buffer), viewport.width, viewport.height);
+                  offCtx.putImageData(invImgData, 0, 0);
+                  const jpegBytes = await canvasToJpegBytes(offCanvas, 0.92);
+                  embeddedImage = await outDoc.embedJpg(jpegBytes);
+                }
+              } catch (wErr) {
+                console.warn('[Worker] Invert page task fallback:', wErr);
               }
-            } catch (wErr) {
-              console.warn('[Worker] Invert page task fallback:', wErr);
             }
+
+            if (!embeddedImage) {
+              const fallbackImgData = offCtx.getImageData(0, 0, viewport.width, viewport.height);
+              applyInvertAlgorithm(fallbackImgData, invertState.mode);
+              offCtx.putImageData(fallbackImgData, 0, 0);
+
+              const jpegBytes = await canvasToJpegBytes(offCanvas, 0.92);
+              embeddedImage = await outDoc.embedJpg(jpegBytes);
+            }
+          } finally {
+            safeCleanupPdfPage(pdfjsPage);
+            offCanvas.width = 0;
+            offCanvas.height = 0;
           }
-
-          if (!embeddedImage) {
-            const fallbackImgData = offCtx.getImageData(0, 0, viewport.width, viewport.height);
-            applyInvertAlgorithm(fallbackImgData, invertState.mode);
-            offCtx.putImageData(fallbackImgData, 0, 0);
-
-            const jpegBytes = await canvasToJpegBytes(offCanvas, 0.92);
-            embeddedImage = await outDoc.embedJpg(jpegBytes);
-          }
-
-          // Reclaim temporary per-page raster surface immediately
-          offCanvas.width = 0;
-          offCanvas.height = 0;
 
           const outPage = outDoc.addPage([origWidth, origHeight]);
           outPage.drawImage(embeddedImage, {
@@ -522,6 +552,8 @@ export async function executeInvertPdf() {
           const [copiedPage] = await outDoc.copyPages(srcDoc, [pageIdx]);
           outDoc.addPage(copiedPage);
         }
+
+        await yieldToMainThread();
       }
     } finally {
       safeDestroyPdfProxy(pdfjsDoc);
@@ -661,27 +693,49 @@ export function initInvertTab(switchTab) {
 
   if (invertChangeFileBtn) invertChangeFileBtn.addEventListener('click', resetInvertWorkspace);
 
+  const previewDetails = document.getElementById('invertPreviewDetails');
+  if (previewDetails) {
+    previewDetails.addEventListener('toggle', () => {
+      if (previewDetails.open && invertState.arrayBuffer && !invertState.originalCanvasCache) {
+        renderInvertComparisonPreview();
+      }
+    });
+  }
+
   if (invertModeSelect) {
     invertModeSelect.addEventListener('change', (e) => {
       invertState.mode = e.target.value;
       updateInvertHint();
-      updateInvertedPreviewCanvas();
+      if (previewDetails?.open) {
+        if (invertState.originalCanvasCache) {
+          updateInvertedPreviewCanvas();
+        } else if (invertState.arrayBuffer) {
+          renderInvertComparisonPreview();
+        }
+      }
     });
   }
 
   const invertModeCards = document.querySelectorAll('#invertWorkspace .preset-choice-card');
-  invertModeCards.forEach((card) => {
-    card.addEventListener('click', () => {
-      const mode = card.dataset.mode;
+  const invertModeRadios = document.querySelectorAll('#invertWorkspace input[name="invertMode"]');
+  invertModeRadios.forEach((radio) => {
+    radio.addEventListener('change', () => {
+      if (!radio.checked) return;
+      const card = radio.closest('.preset-choice-card');
+      const mode = (card && card.dataset.mode) || radio.value;
       if (!mode) return;
       invertState.mode = mode;
       invertModeCards.forEach((c) => c.classList.remove('active'));
-      card.classList.add('active');
-      const radio = card.querySelector('input[type="radio"]');
-      if (radio) radio.checked = true;
+      if (card) card.classList.add('active');
       if (invertModeSelect) invertModeSelect.value = mode;
       updateInvertHint();
-      updateInvertedPreviewCanvas();
+      if (previewDetails?.open) {
+        if (invertState.originalCanvasCache) {
+          updateInvertedPreviewCanvas();
+        } else if (invertState.arrayBuffer) {
+          renderInvertComparisonPreview();
+        }
+      }
     });
   });
 

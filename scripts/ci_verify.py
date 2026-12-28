@@ -120,7 +120,7 @@ def check_css_bundle() -> None:
   height: 1em;
   overflow: hidden;
   vertical-align: middle;
-  font-display: block;
+  font-display: swap;
 }
 """
     parts = [material_symbols_css]

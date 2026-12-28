@@ -1043,6 +1043,8 @@
 
         // Test 18: Split PDF / Page Range Extractor Suite
         {
+          assert(typeof window.ensureAllTabsLoadedForTest === 'function', 'ensureAllTabsLoadedForTest helper exported on window');
+          await window.ensureAllTabsLoadedForTest();
           assert(typeof window.parseRangeGroups === 'function', 'parseRangeGroups helper exported on window');
           assert(typeof window.splitState === 'object', 'splitState state object accessible on window');
           assert(window.splitState.mode === 'extract', 'splitState defaults to extract mode');
@@ -1224,10 +1226,10 @@
           assert(Array.isArray(bothEngines) && bothEngines[0] === window.PDFLib && bothEngines[1] === window.pdfjsLib, 'ensureAllPdfEngines resolves both engines in parallel');
 
           const preloadedMerge = await window.preloadEngineForTool('merge');
-          assert(Array.isArray(preloadedMerge) && preloadedMerge[0] === window.PDFLib, 'preloadEngineForTool(merge) preloads all engines');
+          assert(Array.isArray(preloadedMerge) && Array.isArray(preloadedMerge[0]) && preloadedMerge[0][0] === window.PDFLib, 'preloadEngineForTool(merge) preloads PDF engines and SortableJS');
 
           const preloadedImages = await window.preloadEngineForTool('images');
-          assert(preloadedImages === window.PDFLib, 'preloadEngineForTool(images) preloads PDFLib for photo conversions');
+          assert(Array.isArray(preloadedImages) && preloadedImages[0] === window.PDFLib, 'preloadEngineForTool(images) preloads PDFLib and SortableJS for photo conversions');
 
           const preloadedPdfToImages = await window.preloadEngineForTool('pdftoimages');
           assert(preloadedPdfToImages === window.pdfjsLib, 'preloadEngineForTool(pdftoimages) preloads pdfjsLib for rasterization');
@@ -1572,10 +1574,10 @@
           assert(!indexHtml.includes('id="soundToggleBtn"'), 'Sound toggle button (soundToggleBtn) removed from header for clean UI');
           assert(!indexHtml.includes('id="mobileDrawerSearchBtn"'), 'Mobile search button removed from drawer for clutter-free navigation');
 
-          // Verify ambient living orbs and specular glass in compiled CSS bundle
-          assert(cssContent.includes('ambientFloat1'), 'Compiled bundle includes @keyframes ambientFloat1 for living ambient mesh glow');
-          assert(cssContent.includes('saturate(180%)'), 'Compiled bundle enforces backdrop saturation boost for Apple-grade vibrant glass');
-          assert(cssContent.includes('.ambient-glow-wrapper'), 'Compiled bundle includes .ambient-glow-wrapper atmosphere styling');
+          // Verify flat, fast UI: no infinite ambient orbs or expensive backdrop-filter blur compositing rules
+          assert(!cssContent.includes('ambientFloat1'), 'Compiled bundle removes infinite ambient orb animations for zero GPU waste');
+          assert(!cssContent.includes('backdrop-filter:blur('), 'Compiled bundle removes expensive backdrop-filter blur compositing passes');
+          assert(!indexHtml.includes('ambient-glow-wrapper'), 'index.html removes .ambient-glow-wrapper DOM nodes');
 
           // Performance & Engine Architecture Feature 1: Engine Preloader & Dynamic Import Streamlining (v41)
           assert(typeof window.getEngineStatus === 'function', 'getEngineStatus controller is exported on window');
@@ -1658,7 +1660,7 @@
           await window.switchTab('home');
           assert(window.currentTab === 'home', 'switchTab successfully transitions back to home view');
           assert(cssContent.includes('contain-intrinsic-size'), 'Compiled CSS bundle enforces contain-intrinsic-size layout stability');
-          assert(cssContent.includes('active-tab-view'), 'Compiled CSS bundle registers active-tab-view transition name');
+          assert(!cssContent.includes('active-tab-view'), 'Compiled CSS bundle avoids costly View Transition layer snapshots on tab switch');
 
           // Performance & Engine Architecture Feature 5: Streaming Service Worker Cache & Offline Pre-cache (v45)
           assert(swContent.includes('isVendorImmutable'), 'Service Worker isolates immutable vendor binaries for Cache-First efficiency');
@@ -1740,24 +1742,31 @@
           assert(testResultSpotlight.classList.contains('saas-spotlight-card'), 'Result card supports .saas-spotlight-card class decoration');
           testResultSpotlight.remove();
 
-          // 4. Compiled CSS Bundle Rules for SaaS Spotlight
+          // 4. Compiled CSS Bundle Rules for Clean Flat Elevation & Collapsible/Safety UI
           assert(cssContent.includes('.saas-spotlight-card'), 'Compiled bundle includes .saas-spotlight-card base styling');
-          assert(cssContent.includes('radial-gradient(') && cssContent.includes('--mouse-x') && cssContent.includes('--mouse-y'), 'Compiled bundle implements Raycast cursor tracking via radial-gradient with --mouse-x and --mouse-y');
-          assert(cssContent.includes('.dropzone.saas-spotlight-card'), 'Compiled bundle contains .dropzone.saas-spotlight-card styling');
-          assert(cssContent.includes('.result-card.saas-spotlight-card'), 'Compiled bundle contains .result-card.saas-spotlight-card styling');
-          assert(cssContent.includes('--dropzone-spotlight'), 'Compiled bundle configures tool-specific dropzone spotlight accent variables');
-          assert(cssContent.includes('inset 0 1px 1.5px 0 rgba(255,255,255,0.9)'), 'Compiled bundle enforces dual-layer specular inset highlights for liquid glass realism in light mode');
-          assert(cssContent.includes('inset 0 1px 1.5px 0 rgba(255,255,255,0.2)'), 'Compiled bundle enforces dual-layer specular inset highlights for liquid glass realism in dark mode');
+          assert(cssContent.includes('.home-collapsible'), 'Compiled bundle includes .home-collapsible styles for streamlined mobile boot');
+          assert(cssContent.includes('.mobile-safety-dialog'), 'Compiled bundle includes .mobile-safety-dialog guardrail modal styles');
+          assert(cssContent.includes('font-display:swap'), 'Compiled bundle uses font-display:swap to eliminate Material Symbols FOIT');
+          assert(cssContent.includes('background:#fff') || cssContent.includes('background: #fff'), 'Compiled bundle uses clean flat solid card backgrounds');
 
-          // 5. Dynamic Shimmer Effects & Stagger Entrance Animations
-          assert(cssContent.includes('@keyframes saasShimmerSweep'), 'Compiled bundle defines @keyframes saasShimmerSweep for dynamic diagonal light beams');
+          // 5. Fast Boot DOM Structure, Lazy Tabs & Functional Fixes
           assert(cssContent.includes('.shimmer-badge'), 'Compiled bundle includes .shimmer-badge styling');
-          assert(cssContent.includes('.btn-cta::after'), 'Compiled bundle equips CTA action buttons with dynamic shimmer sweeps');
-          assert(cssContent.includes('@keyframes saasStaggerFadeUp'), 'Compiled bundle defines @keyframes saasStaggerFadeUp for card entrance on load');
-          assert(cssContent.includes('.home-tool-grid .home-tool-card'), 'Compiled bundle applies staggered animation delays to home tool cards');
-          assert(cssContent.includes('prefers-reduced-motion') && cssContent.includes('.shimmer-badge::after'), 'Compiled bundle disables animations under prefers-reduced-motion for accessibility');
+          assert(cssContent.includes('.btn-cta'), 'Compiled bundle includes .btn-cta button styling');
+          assert(cssContent.includes('prefers-reduced-motion'), 'Compiled bundle respects prefers-reduced-motion for accessibility');
+          assert(indexHtml.includes('id="homeComparisonDetails"') && !indexHtml.includes('<details id="homeComparisonDetails" open'), 'Home comparison matrix is collapsed by default in index.html');
+          assert(indexHtml.includes('id="homeFaqDetails"') && !indexHtml.includes('<details id="homeFaqDetails" open'), 'Home FAQ accordion is collapsed by default in index.html');
+          assert(indexHtml.includes('id="invertPreviewDetails"') && !indexHtml.includes('<details id="invertPreviewDetails" open'), 'Invert preview accordion is collapsed by default in index.html');
+          assert(indexHtml.includes('id="mobileSafetyWarningModal"'), 'Mobile oversized job safety warning modal exists in index.html');
+          assert(!indexHtml.includes('src="assets/vendor/sortable.min.js"'), 'index.html lazy-loads sortable.min.js instead of eager blocking script');
 
-          // 5b. Shimmer Badge & CTA Button DOM Instantiation
+          // 5b. State Defaults & Memory Cleanup Helper Verification
+          assert(window.compressState && window.compressState.preset === 'recommended', 'compressState defaults to recommended preset');
+          assert(window.removeState && 'customOrder' in window.removeState, 'removeState tracks customOrder across tab switches');
+          assert(typeof window.getPdfDocumentOptions === 'function', 'getPdfDocumentOptions helper is exported on window');
+          assert(typeof window.safeCleanupPdfPage === 'function', 'safeCleanupPdfPage helper is exported on window');
+          assert(typeof window.yieldToMainThread === 'function', 'yieldToMainThread helper is exported on window');
+          assert(typeof window.promptMobileJobSafety === 'function', 'promptMobileJobSafety helper is exported on window');
+
           const testShimmerBadge = document.createElement('span');
           testShimmerBadge.className = 'shimmer-badge';
           testShimmerBadge.textContent = '✨ Pro Feature';
@@ -1769,7 +1778,7 @@
           testCtaBtn.className = 'btn btn-primary btn-cta';
           testCtaBtn.textContent = 'Instant Merge';
           document.body.appendChild(testCtaBtn);
-          assert(testCtaBtn.classList.contains('btn-cta'), 'CTA button with shimmer sweep instantiated successfully');
+          assert(testCtaBtn.classList.contains('btn-cta'), 'CTA button instantiated successfully');
           testCtaBtn.remove();
 
           // 6. Service Worker CalVer & Spotlight Pre-cache Verification
@@ -1784,7 +1793,8 @@
           assert(typeof devProfile.maxWorkers === 'number' && devProfile.maxWorkers >= 1 && devProfile.maxWorkers <= 4, 'getDeviceProfile returns safe maxWorkers boundary');
           assert(typeof devProfile.canvasBudget === 'number' && devProfile.canvasBudget >= 8 && devProfile.canvasBudget <= 24, 'getDeviceProfile returns safe canvasBudget boundary');
           assert(typeof devProfile.allowIdlePreload === 'boolean', 'getDeviceProfile exposes allowIdlePreload flag');
-          assert(typeof devProfile.maxInvertScale === 'number' && devProfile.maxInvertScale >= 2.0, 'getDeviceProfile exposes maxInvertScale');
+          assert(typeof devProfile.maxInvertScale === 'number' && devProfile.maxInvertScale >= 1.5, 'getDeviceProfile exposes safe maxInvertScale');
+          assert(typeof devProfile.maxCompressScale === 'number' && devProfile.maxCompressScale >= 1.25, 'getDeviceProfile exposes safe maxCompressScale');
 
           // Lazy worker pool verification
           const lazyPool = new window.WorkerPoolManager('assets/js/worker.js', 2);

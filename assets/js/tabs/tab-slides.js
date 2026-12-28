@@ -13,6 +13,7 @@ import {
 } from '../core/utils.js';
 import { isValidPdfFile } from '../core/validators.js';
 import { ensureAllPdfEngines, ensurePdfLibLoaded } from '../core/engine-loader.js';
+import { getPdfDocumentOptions, safeCleanupPdfPage, yieldToMainThread } from '../core/device-profile.js';
 
 export const MARGIN_CONFIG = {
   narrow: {
@@ -97,14 +98,17 @@ export async function handleSlidesFileSelected(file) {
     renderA4SheetPreview();
 
     if (window.pdfjsLib) {
-      pdfjsLib.getDocument({ data: new Uint8Array(slidesState.arrayBuffer.slice(0)) }).promise
+      pdfjsLib.getDocument(
+        getPdfDocumentOptions(new Uint8Array(slidesState.arrayBuffer.slice(0)))
+      ).promise
         .then(async (doc) => {
           slidesState.pdfDoc = doc;
           try {
             const maxThumbs = Math.min(6, slidesState.totalSlides);
             for (let s = 1; s <= maxThumbs; s++) {
+              let page = null;
               try {
-                const page = await doc.getPage(s);
+                page = await doc.getPage(s);
                 const viewport = page.getViewport({ scale: 0.3 });
                 const canvas = document.createElement('canvas');
                 canvas.width = viewport.width;
@@ -116,7 +120,10 @@ export async function handleSlidesFileSelected(file) {
                 canvas.height = 0;
               } catch (err) {
                 console.warn('Slide thumbnail preview error:', err);
+              } finally {
+                safeCleanupPdfPage(page);
               }
+              await yieldToMainThread();
             }
             renderA4SheetPreview();
           } finally {
@@ -604,6 +611,7 @@ export async function executeGenerateSlidesA4() {
           }
         }
       }
+      await yieldToMainThread();
     }
 
     setSlidesProgress(95, 'Finalizing A4 document...');

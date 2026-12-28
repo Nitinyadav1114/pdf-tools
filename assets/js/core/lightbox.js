@@ -39,7 +39,7 @@ export function initLightbox() {
   if (!modalEl && document.body) {
     const div = document.createElement('div');
     div.id = 'thumbnailLightboxModal';
-    div.className = 'fixed inset-0 z-50 flex flex-col items-center justify-between p-3 sm:p-6 bg-slate-950/85 backdrop-blur-xl hidden transition-all select-none';
+    div.className = 'fixed inset-0 z-50 flex flex-col items-center justify-between p-3 sm:p-6 bg-slate-950/95 hidden select-none';
     div.setAttribute('role', 'dialog');
     div.setAttribute('aria-modal', 'true');
     div.setAttribute('aria-label', 'Page preview lightbox');
@@ -50,19 +50,19 @@ export function initLightbox() {
           <span id="lightboxTitle" class="text-xs sm:text-sm font-medium text-slate-300 truncate max-w-[200px] sm:max-w-md">Preview</span>
         </div>
         <div class="flex items-center gap-2">
-          <button id="lightboxCloseBtn" type="button" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-all cursor-pointer" aria-label="Close fullscreen preview" title="Close (Esc)">
+          <button id="lightboxCloseBtn" type="button" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer" aria-label="Close fullscreen preview" title="Close (Esc)">
             <svg class="w-4 h-4" aria-hidden="true"><use href="#lucide-x"></use></svg>
           </button>
         </div>
       </div>
       <div id="lightboxViewport" class="flex-1 w-full max-w-5xl flex items-center justify-center overflow-hidden relative cursor-grab active:cursor-grabbing my-2">
         <div id="lightboxContentWrapper" class="transition-transform duration-100 ease-out flex items-center justify-center origin-center">
-          <canvas id="lightboxCanvas" class="max-w-full max-h-[75vh] object-contain rounded-lg shadow-2xl hidden"></canvas>
-          <img id="lightboxImage" class="max-w-full max-h-[75vh] object-contain rounded-lg shadow-2xl hidden" alt="Page preview">
+          <canvas id="lightboxCanvas" class="max-w-full max-h-[75vh] object-contain rounded-lg shadow-md hidden"></canvas>
+          <img id="lightboxImage" class="max-w-full max-h-[75vh] object-contain rounded-lg shadow-md hidden" alt="Page preview">
         </div>
       </div>
       <div class="z-10 pb-2">
-        <div class="lightbox-toolbar flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-full bg-slate-900/90 border border-white/15 backdrop-blur-md shadow-2xl text-white text-xs">
+        <div class="lightbox-toolbar flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-full bg-slate-900 border border-white/15 shadow-lg text-white text-xs">
           <button id="lightboxPrevBtn" type="button" class="lightbox-tool-btn" title="Previous Page (Left Arrow)" aria-label="Previous Page">
             <svg class="w-4 h-4 shrink-0" aria-hidden="true" style="transform: rotate(-90deg);"><use href="#lucide-chevron-up"></use></svg>
           </button>
