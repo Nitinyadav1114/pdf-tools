@@ -61,13 +61,12 @@ body.theme-dark .pdftoimages-card:hover {
   position: absolute;
   top: 8px;
   left: 8px;
-  background: rgba(15, 23, 42, 0.82);
+  background: rgba(15, 23, 42, 0.88);
   color: #ffffff;
   font-size: 0.72rem;
   font-weight: 700;
   padding: 2px 8px;
   border-radius: 999px;
-  backdrop-filter: blur(4px);
   letter-spacing: 0.02em;
 }
 

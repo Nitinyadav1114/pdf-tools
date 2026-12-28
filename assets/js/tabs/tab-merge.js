@@ -15,7 +15,8 @@ import {
   showToast
 } from '../core/utils.js';
 import { isValidPdfFile } from '../core/validators.js';
-import { ensureAllPdfEngines, ensurePdfLibLoaded } from '../core/engine-loader.js';
+import { ensureAllPdfEngines, ensurePdfLibLoaded, ensureSortableLoaded } from '../core/engine-loader.js';
+import { getPdfDocumentOptions, safeCleanupPdfPage, yieldToMainThread } from '../core/device-profile.js';
 
 let sortableInstance = null;
 
@@ -93,12 +94,15 @@ async function processMergeMetadata() {
 
         if (window.pdfjsLib) {
           let pdfDoc = null;
+          let page = null;
           try {
-            const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(arrayBuffer.slice(0)) });
+            const loadingTask = pdfjsLib.getDocument(
+              getPdfDocumentOptions(new Uint8Array(arrayBuffer.slice(0)))
+            );
             pdfDoc = await loadingTask.promise;
             item.pageCount = pdfDoc.numPages;
 
-            const page = await pdfDoc.getPage(1);
+            page = await pdfDoc.getPage(1);
             const viewport = page.getViewport({ scale: 0.3 });
             const canvas = document.createElement('canvas');
             canvas.width = viewport.width;
@@ -111,6 +115,7 @@ async function processMergeMetadata() {
           } catch (pe) {
             console.warn('PDF.js thumbnail warning:', pe);
           } finally {
+            safeCleanupPdfPage(page);
             if (pdfDoc) pdfDoc.destroy().catch(() => {});
           }
         }
@@ -128,6 +133,7 @@ async function processMergeMetadata() {
         if (item.pageCount === null) item.pageCount = '—';
       }
       updateMergeCardMetadata(item);
+      await yieldToMainThread();
     }
   }
   updateMergeSummaryStats();
@@ -244,7 +250,7 @@ export function renderMergeFileList() {
 
   mergeState.files.forEach((item, index) => {
     const card = document.createElement('div');
-    card.className = 'file-card reorder-card bg-surface-container-lowest/90 dark:bg-[#131b2e]/90 backdrop-blur-md rounded-2xl p-4 sm:p-5 shadow-sm hover:shadow-lg transition-all duration-200 border border-slate-200/80 dark:border-slate-800 flex flex-col justify-between group cursor-grab active:cursor-grabbing hover:-translate-y-1 relative';
+    card.className = 'file-card reorder-card bg-surface-container-lowest dark:bg-[#131b2e] rounded-2xl p-4 sm:p-5 shadow-sm transition-colors duration-150 border border-slate-200 dark:border-slate-800 flex flex-col justify-between group cursor-grab active:cursor-grabbing relative';
     card.dataset.id = item.id;
 
     const formattedDate = formatTimestamp(item.lastModified);
@@ -421,6 +427,7 @@ export async function mergePdfs() {
 
       copiedPages.forEach((page) => mergedPdf.addPage(page));
       totalMergedPages += copiedPages.length;
+      await yieldToMainThread();
     }
 
     if (mergeState.isCancelled) {
@@ -485,19 +492,22 @@ function setMergeProgress(percent, text) {
 export function initMergeTab(switchTab, handleCompressFileSelected) {
   const { dropzone, fileInput, addMoreBtn, clearAllBtn, sortSelect, autoSortCheckbox, mergeBtn, shareBtn, previewBtn, mergeCancelBtn, mergeSendToCompressBtn, downloadBtn, outputFilenameInput } = elements;
 
-  if (window.Sortable && elements.fileListEl) {
-    sortableInstance = new Sortable(elements.fileListEl, {
-      animation: 200,
-      handle: '.drag-handle, .file-card',
-      ghostClass: 'sortable-ghost',
-      chosenClass: 'sortable-chosen',
-      filter: '.btn-card-action',
-      preventOnFilter: false,
-      delay: 150,
-      delayOnTouchOnly: true,
-      touchStartThreshold: 5,
-      onEnd: handleDragReorder,
-    });
+  if (elements.fileListEl) {
+    ensureSortableLoaded().then((SortableLib) => {
+      if (!SortableLib || !elements.fileListEl || sortableInstance) return;
+      sortableInstance = new SortableLib(elements.fileListEl, {
+        animation: 150,
+        handle: '.drag-handle, .file-card',
+        ghostClass: 'sortable-ghost',
+        chosenClass: 'sortable-chosen',
+        filter: '.btn-card-action',
+        preventOnFilter: false,
+        delay: 120,
+        delayOnTouchOnly: true,
+        touchStartThreshold: 5,
+        onEnd: handleDragReorder,
+      });
+    }).catch(() => {});
   }
 
   if (dropzone && fileInput) {

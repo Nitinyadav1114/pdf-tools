@@ -17,7 +17,7 @@ import {
 import { isValidPdfFile } from '../core/validators.js';
 import { ensurePdfJsLoaded } from '../core/engine-loader.js';
 import { appWorkerPool } from '../core/worker-pool.js';
-import { getDeviceProfile } from '../core/device-profile.js';
+import { getDeviceProfile, getPdfDocumentOptions, safeCleanupPdfPage, yieldToMainThread, promptMobileJobSafety } from '../core/device-profile.js';
 
 function safeDestroyPdfProxy(doc) {
   if (doc && typeof doc.destroy === 'function') {
@@ -58,7 +58,7 @@ export async function handlePdfToImagesFileSelected(file) {
     let pdfjsDoc;
     try {
       const bufferCopy = new Uint8Array(arrayBuffer.slice(0));
-      pdfjsDoc = await pdfjsLib.getDocument({ data: bufferCopy }).promise;
+      pdfjsDoc = await pdfjsLib.getDocument(getPdfDocumentOptions(bufferCopy)).promise;
     } catch (loadErr) {
       if (isPasswordProtectedError(loadErr)) {
         showToast('🔒 Document is encrypted. Please remove password protection before converting.', 'error');
@@ -102,9 +102,9 @@ export async function convertPdfToImages() {
   if (!pdfToImagesState.pdfjsDoc && pdfToImagesState.arrayBuffer) {
     await ensurePdfJsLoaded().catch(() => {});
     if (window.pdfjsLib) {
-      pdfToImagesState.pdfjsDoc = await pdfjsLib.getDocument({
-        data: new Uint8Array(pdfToImagesState.arrayBuffer.slice(0))
-      }).promise;
+      pdfToImagesState.pdfjsDoc = await pdfjsLib.getDocument(
+        getPdfDocumentOptions(new Uint8Array(pdfToImagesState.arrayBuffer.slice(0)))
+      ).promise;
     }
   }
   if (!pdfToImagesState.pdfjsDoc) {
@@ -125,11 +125,19 @@ export async function convertPdfToImages() {
     }
   }
 
+  const profile = getDeviceProfile();
+  const safetyChoice = await promptMobileJobSafety({
+    fileSizeBytes: pdfToImagesState.file ? pdfToImagesState.file.size : (pdfToImagesState.arrayBuffer ? pdfToImagesState.arrayBuffer.byteLength : 0),
+    pageCount: targetPages.length,
+    safeCapLabel: `Max ${profile.maxPdfToImageScale}x Scale + Page Cleanup`
+  });
+  if (safetyChoice === 'cancel') return;
+  const allowUncapped = safetyChoice === 'uncapped';
+
   const mimeType = pdfToImagesState.format === 'png' ? 'image/png' : 'image/jpeg';
   const ext = pdfToImagesState.format === 'png' ? 'png' : 'jpg';
-  const profile = getDeviceProfile();
   let scale = pdfToImagesState.scale;
-  if (scale > profile.maxPdfToImageScale) {
+  if (!allowUncapped && scale > profile.maxPdfToImageScale) {
     scale = profile.maxPdfToImageScale;
     if (typeof showToast === 'function') {
       showToast(`Adjusted export scale to ${scale}x for low-RAM mobile stability.`, 'info');
@@ -143,18 +151,18 @@ export async function convertPdfToImages() {
   if (elements.pdfToImagesProgressContainer) elements.pdfToImagesProgressContainer.classList.remove('hidden');
   if (elements.pdfToImagesResultCard) elements.pdfToImagesResultCard.classList.add('hidden');
 
-  await ensurePdfJsLoaded().catch(() => {});
-  if (!window.pdfjsLib) {
-    throw new Error('PDF.js engine could not be loaded.');
-  }
-  // Clean up previous image blob URLs and ZIP cache from memory
-  cleanupGalleryMemory();
-  pdfToImagesState.zipBlob = null;
-
   const total = targetPages.length;
   const generatedImages = [];
 
   try {
+    await ensurePdfJsLoaded().catch(() => {});
+    if (!window.pdfjsLib) {
+      throw new Error('PDF.js engine could not be loaded.');
+    }
+
+    cleanupGalleryMemory();
+    pdfToImagesState.zipBlob = null;
+
     const workerReady = appWorkerPool ? await appWorkerPool.init().catch(() => false) : false;
 
     for (let i = 0; i < total; i++) {
@@ -166,17 +174,23 @@ export async function convertPdfToImages() {
         `Rendering page ${pageNum} (${i + 1} of ${total})...`
       );
 
-      const page = await pdfToImagesState.pdfjsDoc.getPage(pageNum);
-      const viewport = page.getViewport({ scale: scale });
-
+      let page = null;
       const canvas = document.createElement('canvas');
-      canvas.width = Math.floor(viewport.width);
-      canvas.height = Math.floor(viewport.height);
-      const ctx = canvas.getContext('2d');
       let blob = null;
       let thumbUrl = null;
+      let vpWidth = 0;
+      let vpHeight = 0;
 
       try {
+        page = await pdfToImagesState.pdfjsDoc.getPage(pageNum);
+        const viewport = page.getViewport({ scale: scale });
+        vpWidth = Math.floor(viewport.width);
+        vpHeight = Math.floor(viewport.height);
+
+        canvas.width = vpWidth;
+        canvas.height = vpHeight;
+        const ctx = canvas.getContext('2d');
+
         if (mimeType === 'image/jpeg') {
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -188,7 +202,6 @@ export async function convertPdfToImages() {
           throw new Error('OPERATION_CANCELLED');
         }
 
-        // Create lightweight gallery preview thumbnail (~240px) so mobile DOM never decodes dozens of 200-DPI pages
         const thumbMaxEdge = 240;
         const thumbScale = Math.min(1, thumbMaxEdge / Math.max(canvas.width, canvas.height));
         if (thumbScale < 0.85) {
@@ -205,7 +218,6 @@ export async function convertPdfToImages() {
           if (thumbBlob) thumbUrl = URL.createObjectURL(thumbBlob);
         }
 
-        // Offload raster image encoding to dedicated web worker pool for silky 60 FPS
         if (workerReady && appWorkerPool.isAvailable && appWorkerPool.hasOffscreenCanvas && typeof createImageBitmap === 'function') {
           try {
             const bitmap = await createImageBitmap(canvas);
@@ -222,13 +234,13 @@ export async function convertPdfToImages() {
           }
         }
 
-        // Main-thread fallback if worker pool is unavailable or failed
         if (!blob) {
           blob = await new Promise((resolve) => {
             canvas.toBlob(resolve, mimeType, mimeType === 'image/jpeg' ? 0.92 : undefined);
           });
         }
       } finally {
+        safeCleanupPdfPage(page);
         canvas.width = 0;
         canvas.height = 0;
       }
@@ -242,8 +254,8 @@ export async function convertPdfToImages() {
         blob,
         dataUrl,
         thumbUrl: thumbUrl || dataUrl,
-        width: Math.floor(viewport.width),
-        height: Math.floor(viewport.height),
+        width: vpWidth,
+        height: vpHeight,
         size: blob.size,
       });
 
@@ -251,7 +263,12 @@ export async function convertPdfToImages() {
         Math.round(((i + 1) / total) * 100),
         `Converted page ${pageNum} (${i + 1} of ${total})`
       );
+      await yieldToMainThread();
     }
+
+    // Reclaim PDF.js document cache after rasterizing all pages
+    safeDestroyPdfProxy(pdfToImagesState.pdfjsDoc);
+    pdfToImagesState.pdfjsDoc = null;
 
     pdfToImagesState.images = generatedImages;
     renderPdfToImagesGallery();
@@ -289,7 +306,10 @@ export function renderPdfToImagesGallery() {
   if (!elements.pdfToImagesGallery) return;
   elements.pdfToImagesGallery.innerHTML = '';
 
-  pdfToImagesState.images.forEach((img) => {
+  const fragment = document.createDocumentFragment();
+  const totalImgs = pdfToImagesState.images.length;
+
+  pdfToImagesState.images.forEach((img, idx) => {
     const card = document.createElement('div');
     card.className = 'pdftoimages-card';
 
@@ -317,28 +337,33 @@ export function renderPdfToImagesGallery() {
     const thumbWrapper = card.querySelector('.pdftoimages-thumb-wrapper');
     if (thumbWrapper) {
       thumbWrapper.addEventListener('click', () => {
-        showPdfImagePreviewModal(img);
+        showPdfImagePreviewModal(img, idx, totalImgs);
       });
     }
 
-    elements.pdfToImagesGallery.appendChild(card);
+    fragment.appendChild(card);
   });
+
+  elements.pdfToImagesGallery.appendChild(fragment);
 }
 
-export function showPdfImagePreviewModal(img) {
-  const previewModal = document.getElementById('previewModal');
-  const previewContainer = document.getElementById('previewContainer');
-  if (previewModal && previewContainer) {
-    previewContainer.innerHTML = `
-      <div style="display:flex;flex-direction:column;align-items:center;padding:1rem;gap:0.75rem;">
-        <div style="font-weight:600;font-size:0.95rem;color:var(--text-main);">${escapeHtml(img.name)} (${img.width} × ${img.height} px &bull; ${formatBytes(img.size)})</div>
-        <img src="${img.dataUrl}" style="max-width:100%;max-height:80vh;object-fit:contain;border-radius:6px;box-shadow:0 4px 16px rgba(0,0,0,0.25);" alt="${escapeHtml(img.name)}">
-      </div>
-    `;
-    previewModal.classList.remove('hidden');
-  } else if (img && img.dataUrl) {
-    window.open(img.dataUrl, '_blank');
+export function showPdfImagePreviewModal(img, idx = 0, total = 0) {
+  if (!img || !img.dataUrl) return;
+  if (typeof window !== 'undefined' && typeof window.openLightbox === 'function') {
+    const imgIdx = total > 0 ? idx : Math.max(0, pdfToImagesState.images.indexOf(img));
+    const count = total > 0 ? total : Math.max(1, pdfToImagesState.images.length);
+    window.openLightbox({
+      type: 'image',
+      src: img.dataUrl,
+      title: `${img.name} (${img.width}×${img.height})`,
+      pageNum: imgIdx + 1,
+      totalPages: count,
+      onPrev: imgIdx > 0 ? () => showPdfImagePreviewModal(pdfToImagesState.images[imgIdx - 1], imgIdx - 1, count) : null,
+      onNext: imgIdx + 1 < count ? () => showPdfImagePreviewModal(pdfToImagesState.images[imgIdx + 1], imgIdx + 1, count) : null
+    });
+    return;
   }
+  window.open(img.dataUrl, '_blank');
 }
 
 export async function downloadAllPdfImagesZip() {

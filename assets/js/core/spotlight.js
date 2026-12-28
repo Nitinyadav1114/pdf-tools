@@ -80,19 +80,18 @@ function handlePointerMove(e, explicitCard) {
 }
 
 /**
- * Binds pointermove listeners to a single card element.
- * @param {HTMLElement} card 
+ * Binds lightweight spotlight marker to a target card element.
+ * Delegated document pointermove handles hover updates without per-card listener bloat.
+ * @param {HTMLElement} card
  */
 export function bindSpotlightCard(card) {
   if (!card || card._spotlightBound) return;
   card._spotlightBound = true;
-
-  card.addEventListener('pointermove', (e) => handlePointerMove(e, card), { passive: true });
 }
 
 /**
- * Initializes cursor spotlight tracking across .home-tool-card, .saas-spotlight-card, and .dropzone.
- * Safely skips setup on pure touch / coarse-pointer devices to maximize battery efficiency.
+ * Initializes cursor spotlight tracking.
+ * Skips touch/coarse-pointer devices cleanly and avoids global MutationObserver scans.
  * @param {object} [options]
  * @param {boolean} [options.force=false] Force activation even on touch/coarse devices
  * @returns {boolean} Whether spotlight tracking is active
@@ -102,49 +101,15 @@ export function initSpotlightTracking(options = {}) {
     return false;
   }
 
-  // Preserve battery and responsiveness by skipping pure coarse/touch-only devices
   if (!options.force && isTouchOrCoarsePointer()) {
     return false;
   }
 
   if (isTrackingInitialized) {
-    // Re-scan DOM for newly added elements in case of dynamic tab view hydration
-    document.querySelectorAll(SPOTLIGHT_SELECTOR).forEach(bindSpotlightCard);
     return true;
   }
 
   isTrackingInitialized = true;
-
-  // Bind delegated document-level passive pointermove listener
-  document.addEventListener('pointermove', (e) => handlePointerMove(e), { passive: true });
-
-  // Pre-bind all matching elements currently present in the DOM
-  document.querySelectorAll(SPOTLIGHT_SELECTOR).forEach(bindSpotlightCard);
-
-  // Observe DOM additions to automatically bind dynamically created cards or dropzones
-  const root = document.body || document.documentElement;
-  if (typeof MutationObserver !== 'undefined' && root) {
-    try {
-      const observer = new MutationObserver((mutations) => {
-        for (const mutation of mutations) {
-          for (const node of mutation.addedNodes) {
-            if (node.nodeType === 1) {
-              if (node.matches && node.matches(SPOTLIGHT_SELECTOR)) {
-                bindSpotlightCard(node);
-              }
-              if (node.querySelectorAll) {
-                node.querySelectorAll(SPOTLIGHT_SELECTOR).forEach(bindSpotlightCard);
-              }
-            }
-          }
-        }
-      });
-      observer.observe(root, { childList: true, subtree: true });
-    } catch (e) {
-      // MutationObserver fallback
-    }
-  }
-
   return true;
 }
 

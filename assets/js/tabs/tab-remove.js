@@ -15,11 +15,12 @@ import {
   trackToolUsage
 } from '../core/utils.js';
 import { isValidPdfFile } from '../core/validators.js';
-import { ensureAllPdfEngines, ensurePdfLibLoaded } from '../core/engine-loader.js';
-import { getDeviceProfile } from '../core/device-profile.js';
+import { ensureAllPdfEngines, ensurePdfLibLoaded, ensureSortableLoaded } from '../core/engine-loader.js';
+import { getDeviceProfile, getPdfDocumentOptions, safeCleanupPdfPage, yieldToMainThread } from '../core/device-profile.js';
 
 const MAX_CONCURRENT_THUMBNAILS = 3;
 export const MAX_ACTIVE_CANVASES = 18;
+let gridRenderToken = 0;
 
 export function getOptimalCanvasBudget() {
   return getDeviceProfile().canvasBudget;
@@ -64,10 +65,15 @@ export function evictPageCanvas(pageNum) {
 export function rehydratePageCanvas(pageNum) {
   if (!removeState.renderedPages.has(pageNum)) {
     queueThumbnailRender(pageNum);
+  } else {
+    // Refresh LRU position
+    removeState.renderedPages.delete(pageNum);
+    removeState.renderedPages.add(pageNum);
   }
 }
 
 export function releaseRemoveMemory() {
+  gridRenderToken++;
   evictAllCanvases();
   if (removeState.observer) {
     removeState.observer.disconnect();
@@ -83,10 +89,15 @@ export function releaseRemoveMemory() {
 export function restoreRemoveThumbnailsIfNeeded() {
   if (!removeState.arrayBuffer || removeState.totalPages <= 0) return;
   if (!removeState.pdfDoc && typeof window !== 'undefined' && window.pdfjsLib) {
-    pdfjsLib.getDocument({ data: new Uint8Array(removeState.arrayBuffer.slice(0)) }).promise
+    pdfjsLib.getDocument(getPdfDocumentOptions(new Uint8Array(removeState.arrayBuffer.slice(0)))).promise
       .then((doc) => {
         removeState.pdfDoc = doc;
-        renderPagesGrid();
+        // Re-use existing grid cards and custom DOM order if already built!
+        if (elements.pagesGrid && elements.pagesGrid.children.length === removeState.totalPages) {
+          reattachGridObserver();
+        } else {
+          renderPagesGrid();
+        }
       })
       .catch(() => {});
   }
@@ -110,6 +121,7 @@ export async function handleRemoveFileSelected(file) {
   }
   removeState.file = file;
   removeState.selectedPages.clear();
+  removeState.customOrder = null;
   if (elements.removeResultCard) elements.removeResultCard.classList.add('hidden');
   if (elements.removeProgressContainer) elements.removeProgressContainer.classList.add('hidden');
 
@@ -144,7 +156,7 @@ export async function handleRemoveFileSelected(file) {
     updateRemoveSummary();
 
     if (window.pdfjsLib) {
-      pdfjsLib.getDocument({ data: new Uint8Array(removeState.arrayBuffer.slice(0)) }).promise
+      pdfjsLib.getDocument(getPdfDocumentOptions(new Uint8Array(removeState.arrayBuffer.slice(0)))).promise
         .then((doc) => {
           removeState.pdfDoc = doc;
           processThumbnailQueue();
@@ -164,6 +176,7 @@ export async function handleRemoveFileSelected(file) {
 }
 
 export function resetRemoveWorkspace() {
+  gridRenderToken++;
   if (removeState.observer) {
     removeState.observer.disconnect();
     removeState.observer = null;
@@ -188,6 +201,7 @@ export function resetRemoveWorkspace() {
     removeState.sortableInstance = null;
   }
   removeState.pageRotations.clear();
+  removeState.customOrder = null;
   if (removeState.pdfDoc) {
     removeState.pdfDoc.destroy().catch(() => {});
   }
@@ -212,7 +226,11 @@ export function resetRemoveWorkspace() {
 }
 
 function queueThumbnailRender(pageNum) {
-  if (removeState.renderedPages.has(pageNum)) return;
+  if (removeState.renderedPages.has(pageNum)) {
+    removeState.renderedPages.delete(pageNum);
+    removeState.renderedPages.add(pageNum);
+    return;
+  }
   if (!removeState.thumbnailQueue.includes(pageNum)) {
     removeState.thumbnailQueue.push(pageNum);
   }
@@ -236,16 +254,18 @@ function processThumbnailQueue() {
   }
 }
 
-export function rotatePage(pageNum, degreesDelta = 90) {
+export function rotatePage(pageNum, degreesDelta = 90, options = {}) {
   const current = removeState.pageRotations.get(pageNum) || 0;
   const next = ((current + degreesDelta) % 360 + 360) % 360;
   removeState.pageRotations.set(pageNum, next);
-  if (typeof window.playAudioCue === 'function') window.playAudioCue('toggle');
-  if (typeof window.triggerHaptic === 'function') window.triggerHaptic('light');
+  if (!options.silent) {
+    if (typeof window.playAudioCue === 'function') window.playAudioCue('toggle');
+    if (typeof window.triggerHaptic === 'function') window.triggerHaptic('light');
+  }
   const canvas = document.getElementById(`canvas_page_${pageNum}`);
   if (canvas) {
     canvas.style.transform = next !== 0 ? `rotate(${next}deg)` : '';
-    canvas.style.transition = 'transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1)';
+    canvas.style.transition = 'transform 0.2s ease';
   }
   const card = elements.pagesGrid ? elements.pagesGrid.querySelector(`.page-card[data-page-num="${pageNum}"]`) : null;
   if (card) {
@@ -254,27 +274,152 @@ export function rotatePage(pageNum, degreesDelta = 90) {
       rotBadge.textContent = next !== 0 ? `${next}°` : '';
       rotBadge.classList.toggle('hidden', next === 0);
     }
-    const rotateBtn = card.querySelector('.page-rotate-cw-btn');
-    if (rotateBtn) {
-      rotateBtn.classList.add('page-rotate-spin');
-      setTimeout(() => rotateBtn.classList.remove('page-rotate-spin'), 350);
-    }
-    const dockRotateCw = card.querySelector('.page-dock-rotate-cw');
-    if (dockRotateCw) {
-      dockRotateCw.classList.add('page-rotate-spin');
-      setTimeout(() => dockRotateCw.classList.remove('page-rotate-spin'), 350);
+    if (!options.skipSpinAnimation) {
+      const rotateBtn = card.querySelector('.page-rotate-cw-btn');
+      if (rotateBtn) {
+        rotateBtn.classList.add('page-rotate-spin');
+        setTimeout(() => rotateBtn.classList.remove('page-rotate-spin'), 220);
+      }
+      const dockRotateCw = card.querySelector('.page-dock-rotate-cw');
+      if (dockRotateCw) {
+        dockRotateCw.classList.add('page-rotate-spin');
+        setTimeout(() => dockRotateCw.classList.remove('page-rotate-spin'), 220);
+      }
     }
   }
 }
 
 export function rotateAllPages(degreesDelta = 90) {
   for (let p = 1; p <= removeState.totalPages; p++) {
-    rotatePage(p, degreesDelta);
+    rotatePage(p, degreesDelta, { silent: true, skipSpinAnimation: true });
   }
+  if (typeof window.playAudioCue === 'function') window.playAudioCue('toggle');
+  if (typeof window.triggerHaptic === 'function') window.triggerHaptic('light');
+}
+
+function createGridObserver() {
+  if (typeof window === 'undefined' || typeof window.IntersectionObserver === 'undefined') return null;
+  return new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      const pageNum = parseInt(entry.target.dataset.pageNum, 10);
+      if (!pageNum) return;
+
+      if (entry.isIntersecting) {
+        queueThumbnailRender(pageNum);
+      } else {
+        const budget = getOptimalCanvasBudget();
+        if (removeState.totalPages > 12 && removeState.renderedPages.size > budget) {
+          evictPageCanvas(pageNum);
+        }
+      }
+    });
+  }, {
+    root: null,
+    rootMargin: getDeviceProfile().observerRootMargin,
+    threshold: 0.01,
+  });
+}
+
+function reattachGridObserver() {
+  if (!elements.pagesGrid) return;
+  if (removeState.observer) {
+    removeState.observer.disconnect();
+    removeState.observer = null;
+  }
+  removeState.observer = createGridObserver();
+  const cards = elements.pagesGrid.querySelectorAll('.page-card');
+  cards.forEach((card) => {
+    const p = parseInt(card.dataset.pageNum, 10);
+    if (removeState.observer) {
+      removeState.observer.observe(card);
+    } else if (p) {
+      queueThumbnailRender(p);
+    }
+  });
+}
+
+function buildPageCard(p) {
+  const card = document.createElement('div');
+  card.className = 'page-card';
+  if (removeState.selectedPages.has(p)) {
+    card.classList.add('marked-for-deletion');
+  }
+  card.dataset.pageNum = p;
+
+  const rot = removeState.pageRotations.get(p) || 0;
+  const isMarked = removeState.selectedPages.has(p);
+
+  card.innerHTML = `
+    <div class="page-card-header">
+      <div class="page-header-meta">
+        <span class="page-num-pill">
+          <span class="page-num-dot"></span>
+          <span>Page ${p}</span>
+        </span>
+        <span class="page-rot-badge ${rot === 0 ? 'hidden' : ''}">${rot ? rot + '°' : ''}</span>
+      </div>
+      <div class="page-card-actions">
+        <button type="button" class="page-action-btn page-zoom-btn" title="Inspect Fullscreen (Zoom & Details)" aria-label="Zoom Page ${p}">
+          <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true"><use href="#lucide-search"></use></svg>
+        </button>
+        <button type="button" class="page-action-btn page-rotate-cw-btn" title="Rotate 90° Clockwise" aria-label="Rotate Page ${p}">
+          <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true"><use href="#lucide-rotate-cw"></use></svg>
+        </button>
+        <span class="page-status-badge">🗑️ Delete</span>
+      </div>
+    </div>
+    <div class="page-canvas-wrapper">
+      <canvas class="page-canvas" id="canvas_page_${p}" style="${rot !== 0 ? `transform: rotate(${rot}deg);` : ''}"></canvas>
+      <div class="page-fallback-label">📄 Page ${p}</div>
+      <div class="delete-watermark">
+        <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true"><use href="#lucide-trash-2"></use></svg>
+        <span>Marked to Delete</span>
+      </div>
+      <div class="page-hover-dock" role="toolbar" aria-label="Page ${p} quick actions">
+        <button type="button" class="page-dock-btn page-dock-zoom" title="Inspect Fullscreen" aria-label="Inspect Page ${p}">
+          <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true"><use href="#lucide-search"></use></svg>
+        </button>
+        <button type="button" class="page-dock-btn page-dock-rotate-cw" title="Rotate 90° Clockwise" aria-label="Rotate Page ${p} Clockwise">
+          <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true"><use href="#lucide-rotate-cw"></use></svg>
+        </button>
+        <button type="button" class="page-dock-btn page-dock-rotate-ccw" title="Rotate 90° Counter-Clockwise" aria-label="Rotate Page ${p} Counter-Clockwise">
+          <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true"><use href="#lucide-rotate-ccw"></use></svg>
+        </button>
+        <button type="button" class="page-dock-btn page-dock-toggle ${isMarked ? 'is-delete-active' : ''}" title="${isMarked ? 'Restore Page' : 'Mark to Delete'}" aria-label="Toggle Page ${p} Deletion">
+          <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true"><use href="#lucide-${isMarked ? 'check' : 'trash-2'}"></use></svg>
+        </button>
+      </div>
+    </div>
+  `;
+
+  const rotateBtn = card.querySelector('.page-rotate-cw-btn');
+  if (rotateBtn) rotateBtn.addEventListener('click', (e) => { e.stopPropagation(); rotatePage(p, 90); });
+
+  const dockRotateCw = card.querySelector('.page-dock-rotate-cw');
+  if (dockRotateCw) dockRotateCw.addEventListener('click', (e) => { e.stopPropagation(); rotatePage(p, 90); });
+
+  const dockRotateCcw = card.querySelector('.page-dock-rotate-ccw');
+  if (dockRotateCcw) dockRotateCcw.addEventListener('click', (e) => { e.stopPropagation(); rotatePage(p, -90); });
+
+  const zoomBtn = card.querySelector('.page-zoom-btn');
+  if (zoomBtn) zoomBtn.addEventListener('click', (e) => { e.stopPropagation(); triggerPageLightbox(p); });
+
+  const dockZoom = card.querySelector('.page-dock-zoom');
+  if (dockZoom) dockZoom.addEventListener('click', (e) => { e.stopPropagation(); triggerPageLightbox(p); });
+
+  const dockToggle = card.querySelector('.page-dock-toggle');
+  if (dockToggle) dockToggle.addEventListener('click', (e) => { e.stopPropagation(); togglePageSelection(p); });
+
+  card.addEventListener('dblclick', (e) => { e.stopPropagation(); triggerPageLightbox(p); });
+  card.addEventListener('click', () => { togglePageSelection(p); });
+
+  return card;
 }
 
 export function renderPagesGrid() {
   if (!elements.pagesGrid) return;
+  const renderToken = ++gridRenderToken;
+
   if (removeState.observer) {
     removeState.observer.disconnect();
     removeState.observer = null;
@@ -285,170 +430,77 @@ export function renderPagesGrid() {
 
   elements.pagesGrid.innerHTML = '';
 
-  const hasObserver = typeof window.IntersectionObserver !== 'undefined';
-  if (hasObserver) {
-    removeState.observer = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        const pageNum = parseInt(entry.target.dataset.pageNum, 10);
-        if (!pageNum) return;
+  removeState.observer = createGridObserver();
+  const hasObserver = Boolean(removeState.observer);
 
-        if (entry.isIntersecting) {
-          if (!removeState.renderedPages.has(pageNum)) {
-            queueThumbnailRender(pageNum);
+  const pageOrder = (Array.isArray(removeState.customOrder) && removeState.customOrder.length === removeState.totalPages)
+    ? removeState.customOrder
+    : Array.from({ length: removeState.totalPages }, (_, i) => i + 1);
+
+  const INITIAL_SYNC_COUNT = 24;
+  const CHUNK_SIZE = 32;
+
+  const appendBatch = (startIdx, count) => {
+    if (renderToken !== gridRenderToken || !elements.pagesGrid) return;
+    const endIdx = Math.min(pageOrder.length, startIdx + count);
+    const fragment = document.createDocumentFragment();
+    const addedCards = [];
+
+    for (let i = startIdx; i < endIdx; i++) {
+      const p = pageOrder[i];
+      const card = buildPageCard(p);
+      fragment.appendChild(card);
+      addedCards.push({ card, pageNum: p });
+    }
+
+    elements.pagesGrid.appendChild(fragment);
+
+    addedCards.forEach(({ card, pageNum }) => {
+      if (hasObserver && removeState.observer) {
+        removeState.observer.observe(card);
+      } else {
+        queueThumbnailRender(pageNum);
+      }
+    });
+
+    if (endIdx < pageOrder.length) {
+      const scheduleNext = typeof requestAnimationFrame === 'function'
+        ? requestAnimationFrame
+        : (cb) => setTimeout(cb, 0);
+      scheduleNext(() => appendBatch(endIdx, CHUNK_SIZE));
+    }
+  };
+
+  appendBatch(0, INITIAL_SYNC_COUNT);
+
+  if (elements.pagesGrid && !removeState.sortableInstance) {
+    ensureSortableLoaded().then((SortableLib) => {
+      if (!SortableLib || !elements.pagesGrid || removeState.sortableInstance || renderToken !== gridRenderToken) return;
+      try {
+        removeState.sortableInstance = new SortableLib(elements.pagesGrid, {
+          animation: 150,
+          ghostClass: 'sortable-ghost',
+          chosenClass: 'sortable-chosen',
+          dragClass: 'sortable-drag',
+          delay: 50,
+          delayOnTouchOnly: true,
+          onEnd: () => {
+            if (!elements.pagesGrid) return;
+            removeState.customOrder = Array.from(elements.pagesGrid.querySelectorAll('.page-card'))
+              .map((c) => parseInt(c.dataset.pageNum, 10))
+              .filter((n) => !Number.isNaN(n));
           }
-        } else {
-          const budget = getOptimalCanvasBudget();
-          if (removeState.totalPages > 12 && removeState.renderedPages.size > budget) {
-            evictPageCanvas(pageNum);
-          }
-        }
-      });
-    }, {
-      root: null,
-      rootMargin: getDeviceProfile().observerRootMargin,
-      threshold: 0.01,
-    });
-  }
-
-  for (let p = 1; p <= removeState.totalPages; p++) {
-    const card = document.createElement('div');
-    card.className = 'page-card';
-    if (removeState.selectedPages.has(p)) {
-      card.classList.add('marked-for-deletion');
-    }
-    card.dataset.pageNum = p;
-
-    const rot = removeState.pageRotations.get(p) || 0;
-
-    const isMarked = removeState.selectedPages.has(p);
-    card.innerHTML = `
-      <div class="page-card-header">
-        <div class="page-header-meta">
-          <span class="page-num-pill">
-            <span class="page-num-dot"></span>
-            <span>Page ${p}</span>
-          </span>
-          <span class="page-rot-badge ${rot === 0 ? 'hidden' : ''}">${rot ? rot + '°' : ''}</span>
-        </div>
-        <div class="page-card-actions">
-          <button type="button" class="page-action-btn page-zoom-btn" title="Inspect Fullscreen (Zoom & Details)" aria-label="Zoom Page ${p}">
-            <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true"><use href="#lucide-search"></use></svg>
-          </button>
-          <button type="button" class="page-action-btn page-rotate-cw-btn" title="Rotate 90° Clockwise" aria-label="Rotate Page ${p}">
-            <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true"><use href="#lucide-rotate-cw"></use></svg>
-          </button>
-          <span class="page-status-badge">🗑️ Delete</span>
-        </div>
-      </div>
-      <div class="page-canvas-wrapper">
-        <canvas class="page-canvas" id="canvas_page_${p}" style="${rot !== 0 ? `transform: rotate(${rot}deg);` : ''}"></canvas>
-        <div class="page-fallback-label">📄 Page ${p}</div>
-        <div class="delete-watermark">
-          <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true"><use href="#lucide-trash-2"></use></svg>
-          <span>Marked to Delete</span>
-        </div>
-        <!-- Floating Quick-Action Hover Dock -->
-        <div class="page-hover-dock" role="toolbar" aria-label="Page ${p} quick actions">
-          <button type="button" class="page-dock-btn page-dock-zoom" title="Inspect Fullscreen" aria-label="Inspect Page ${p}">
-            <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true"><use href="#lucide-search"></use></svg>
-          </button>
-          <button type="button" class="page-dock-btn page-dock-rotate-cw" title="Rotate 90° Clockwise" aria-label="Rotate Page ${p} Clockwise">
-            <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true"><use href="#lucide-rotate-cw"></use></svg>
-          </button>
-          <button type="button" class="page-dock-btn page-dock-rotate-ccw" title="Rotate 90° Counter-Clockwise" aria-label="Rotate Page ${p} Counter-Clockwise">
-            <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true"><use href="#lucide-rotate-ccw"></use></svg>
-          </button>
-          <button type="button" class="page-dock-btn page-dock-toggle ${isMarked ? 'is-delete-active' : ''}" title="${isMarked ? 'Restore Page' : 'Mark to Delete'}" aria-label="Toggle Page ${p} Deletion">
-            <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true"><use href="#lucide-${isMarked ? 'check' : 'trash-2'}"></use></svg>
-          </button>
-        </div>
-      </div>
-    `;
-
-    const rotateBtn = card.querySelector('.page-rotate-cw-btn');
-    if (rotateBtn) {
-      rotateBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        rotatePage(p, 90);
-      });
-    }
-
-    const dockRotateCw = card.querySelector('.page-dock-rotate-cw');
-    if (dockRotateCw) {
-      dockRotateCw.addEventListener('click', (e) => {
-        e.stopPropagation();
-        rotatePage(p, 90);
-      });
-    }
-
-    const dockRotateCcw = card.querySelector('.page-dock-rotate-ccw');
-    if (dockRotateCcw) {
-      dockRotateCcw.addEventListener('click', (e) => {
-        e.stopPropagation();
-        rotatePage(p, -90);
-      });
-    }
-
-    const zoomBtn = card.querySelector('.page-zoom-btn');
-    if (zoomBtn) {
-      zoomBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        triggerPageLightbox(p);
-      });
-    }
-
-    const dockZoom = card.querySelector('.page-dock-zoom');
-    if (dockZoom) {
-      dockZoom.addEventListener('click', (e) => {
-        e.stopPropagation();
-        triggerPageLightbox(p);
-      });
-    }
-
-    const dockToggle = card.querySelector('.page-dock-toggle');
-    if (dockToggle) {
-      dockToggle.addEventListener('click', (e) => {
-        e.stopPropagation();
-        togglePageSelection(p);
-      });
-    }
-
-    card.addEventListener('dblclick', (e) => {
-      e.stopPropagation();
-      triggerPageLightbox(p);
-    });
-
-    card.addEventListener('click', () => {
-      togglePageSelection(p);
-    });
-
-    elements.pagesGrid.appendChild(card);
-
-    if (hasObserver) {
-      removeState.observer.observe(card);
-    } else {
-      queueThumbnailRender(p);
-    }
-  }
-
-  if (typeof window !== 'undefined' && window.Sortable && elements.pagesGrid && !removeState.sortableInstance) {
-    try {
-      removeState.sortableInstance = new window.Sortable(elements.pagesGrid, {
-        animation: 150,
-        ghostClass: 'sortable-ghost',
-        chosenClass: 'sortable-chosen',
-        dragClass: 'sortable-drag',
-        delay: 50,
-        delayOnTouchOnly: true
-      });
-    } catch (e) {}
+        });
+      } catch (e) {}
+    }).catch(() => {});
   }
 }
 
 async function renderPageThumbnail(pageNum) {
   if (!removeState.pdfDoc) return;
+  let page = null;
   try {
-    const page = await removeState.pdfDoc.getPage(pageNum);
+    page = await removeState.pdfDoc.getPage(pageNum);
     const canvas = document.getElementById(`canvas_page_${pageNum}`);
     if (!canvas || !canvas.isConnected || !removeState.pdfDoc) return;
 
@@ -464,6 +516,8 @@ async function renderPageThumbnail(pageNum) {
       return;
     }
 
+    // Track in true LRU order (delete then re-add)
+    removeState.renderedPages.delete(pageNum);
     removeState.renderedPages.add(pageNum);
 
     const rot = removeState.pageRotations.get(pageNum) || 0;
@@ -477,18 +531,19 @@ async function renderPageThumbnail(pageNum) {
       if (fallback) fallback.style.display = 'none';
     }
 
-    // Enforce active canvas budget even for rapid scrolling on mobile
     const budget = getOptimalCanvasBudget();
     if (removeState.totalPages > 12 && removeState.renderedPages.size > budget) {
-      for (const renderedNum of removeState.renderedPages) {
+      for (const oldestPage of removeState.renderedPages) {
         if (removeState.renderedPages.size <= budget) break;
-        if (renderedNum !== pageNum) {
-          evictPageCanvas(renderedNum);
+        if (oldestPage !== pageNum) {
+          evictPageCanvas(oldestPage);
         }
       }
     }
   } catch (err) {
     console.warn(`Could not render thumbnail for page ${pageNum}:`, err);
+  } finally {
+    safeCleanupPdfPage(page);
   }
 }
 
@@ -503,29 +558,38 @@ export function togglePageSelection(pageNum) {
     if (typeof window.triggerHaptic === 'function') window.triggerHaptic('warning');
   }
   syncSelectionToInput();
-  updateGridCardStyles();
+  updateGridCardStyles(pageNum);
   updateRemoveSummary();
 }
 
-function updateGridCardStyles() {
+function applyCardDeletionState(card, pageNum) {
+  const isSelected = removeState.selectedPages.has(pageNum);
+  card.classList.toggle('marked-for-deletion', isSelected);
+  const dockToggle = card.querySelector('.page-dock-toggle');
+  if (dockToggle) {
+    dockToggle.title = isSelected ? 'Restore Page' : 'Mark to Delete';
+    dockToggle.classList.toggle('is-delete-active', isSelected);
+    const useEl = dockToggle.querySelector('use');
+    const targetHref = `#lucide-${isSelected ? 'check' : 'trash-2'}`;
+    if (useEl) {
+      useEl.setAttribute('href', targetHref);
+    } else {
+      dockToggle.innerHTML = `<svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true"><use href="${targetHref}"></use></svg>`;
+    }
+  }
+}
+
+function updateGridCardStyles(targetPageNum = null) {
   if (!elements.pagesGrid) return;
+  if (targetPageNum !== null) {
+    const card = elements.pagesGrid.querySelector(`.page-card[data-page-num="${targetPageNum}"]`);
+    if (card) applyCardDeletionState(card, targetPageNum);
+    return;
+  }
   const cards = elements.pagesGrid.querySelectorAll('.page-card');
   cards.forEach((card) => {
     const p = parseInt(card.dataset.pageNum, 10);
-    const isSelected = removeState.selectedPages.has(p);
-    if (isSelected) {
-      card.classList.add('marked-for-deletion');
-    } else {
-      card.classList.remove('marked-for-deletion');
-    }
-    const dockToggle = card.querySelector('.page-dock-toggle');
-    if (dockToggle) {
-      dockToggle.title = isSelected ? 'Restore Page' : 'Mark to Delete';
-      dockToggle.classList.toggle('is-delete-active', isSelected);
-      dockToggle.innerHTML = isSelected
-        ? `<svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true"><use href="#lucide-check"></use></svg>`
-        : `<svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true"><use href="#lucide-trash-2"></use></svg>`;
-    }
+    if (!Number.isNaN(p)) applyCardDeletionState(card, p);
   });
 }
 
@@ -619,7 +683,8 @@ export async function executeRemovePages() {
   }
 
   const hasRotations = Array.from(removeState.pageRotations.values()).some((r) => r !== 0);
-  if (removeState.selectedPages.size === 0 && !hasRotations && !removeState.sortableInstance) {
+  const hasCustomOrder = Array.isArray(removeState.customOrder) && removeState.customOrder.length > 0;
+  if (removeState.selectedPages.size === 0 && !hasRotations && !removeState.sortableInstance && !hasCustomOrder) {
     showToast('Please select at least 1 page to delete, or rotate/reorder pages.', 'warning');
     return;
   }
@@ -627,7 +692,9 @@ export async function executeRemovePages() {
   const cardElements = elements.pagesGrid ? Array.from(elements.pagesGrid.querySelectorAll('.page-card')) : [];
   let orderedPageNums = cardElements.map((c) => parseInt(c.dataset.pageNum, 10)).filter(Boolean);
   if (orderedPageNums.length === 0) {
-    orderedPageNums = Array.from({ length: removeState.totalPages }, (_, i) => i + 1);
+    orderedPageNums = hasCustomOrder
+      ? [...removeState.customOrder]
+      : Array.from({ length: removeState.totalPages }, (_, i) => i + 1);
   }
 
   const keptPages = orderedPageNums.filter((p) => !removeState.selectedPages.has(p));
@@ -670,6 +737,9 @@ export async function executeRemovePages() {
         copiedPage.setRotation(degrees((curRot + addedRot) % 360));
       }
       newDoc.addPage(copiedPage);
+      if (i > 0 && i % 15 === 0) {
+        await yieldToMainThread();
+      }
     }
 
     setRemoveProgress(90, 'Saving new PDF...');
