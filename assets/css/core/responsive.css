@@ -526,22 +526,16 @@
 }
 
 @media (max-width: 768px), (hover: none) and (pointer: coarse) {
-  /* Prevent fixed-attachment full-viewport scroll repaints */
   body {
     background-attachment: scroll !important;
   }
 
-  /* Disable continuous blur(100px) ambient orbs on mobile GPUs */
   .ambient-glow-wrapper,
-  .ambient-orb,
-  .ambient-orb-1,
-  .ambient-orb-2,
-  .ambient-orb-3 {
+  .ambient-orb {
     display: none !important;
     animation: none !important;
   }
 
-  /* Replace expensive per-card backdrop-filter layers with crisp translucent surfaces */
   .modern-glass-panel,
   .home-tool-card,
   .file-card,
@@ -550,23 +544,11 @@
   .pdftoimages-card,
   .result-card,
   .action-bar,
-  .remove-action-card,
-  .page-hover-dock,
-  .image-page-badge,
-  .pdftoimages-page-badge {
+  .remove-action-card {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
-  }
-
-  .modern-glass-panel,
-  .home-tool-card,
-  .file-card,
-  .page-card,
-  .image-card,
-  .result-card,
-  .action-bar,
-  .remove-action-card {
-    background-color: rgba(255, 255, 255, 0.94) !important;
+    background-color: #ffffff;
+    will-change: auto !important;
   }
 
   body.theme-dark .modern-glass-panel,
@@ -574,6 +556,7 @@
   body.theme-dark .file-card,
   body.theme-dark .page-card,
   body.theme-dark .image-card,
+  body.theme-dark .pdftoimages-card,
   body.theme-dark .result-card,
   body.theme-dark .action-bar,
   body.theme-dark .remove-action-card,
@@ -582,22 +565,11 @@
   html.dark .file-card,
   html.dark .page-card,
   html.dark .image-card,
+  html.dark .pdftoimages-card,
   html.dark .result-card,
   html.dark .action-bar,
   html.dark .remove-action-card {
-    background-color: rgba(15, 23, 42, 0.92) !important;
-  }
-
-  /* Release permanent compositor promotion and infinite shimmer animations on touch devices */
-  .home-tool-card,
-  .dropzone {
-    will-change: auto !important;
-  }
-
-  .shimmer-badge::after,
-  .btn-cta::after {
-    animation: none !important;
-    display: none !important;
+    background-color: #131b2e;
   }
 }
 

@@ -49,43 +49,61 @@ self.onmessage = async function (e) {
     }
 
     if (type === 'compress-resample') {
-      const { buffer, width, height, quality, scale } = payload || {};
-      if (!buffer) throw new Error('Missing buffer for compress-resample task');
+      const { buffer, bitmap, width, height, quality, scale } = payload || {};
+      if (!buffer && !bitmap) throw new Error('Missing buffer or bitmap for compress-resample task');
       if (typeof OffscreenCanvas !== 'undefined') {
-        const srcCanvas = new OffscreenCanvas(width, height);
-        let targetCanvas = null;
+        const srcW = bitmap ? bitmap.width : width;
+        const srcH = bitmap ? bitmap.height : height;
+        const targetW = scale && scale !== 1.0 ? Math.max(1, Math.round(srcW * scale)) : srcW;
+        const targetH = scale && scale !== 1.0 ? Math.max(1, Math.round(srcH * scale)) : srcH;
+        const targetCanvas = new OffscreenCanvas(targetW, targetH);
+        let srcBitmap = bitmap || null;
         try {
-          const srcCtx = srcCanvas.getContext('2d');
-          const imgData = new ImageData(new Uint8ClampedArray(buffer), width, height);
-          srcCtx.putImageData(imgData, 0, 0);
+          const targetCtx = targetCanvas.getContext('2d');
+          targetCtx.fillStyle = '#ffffff';
+          targetCtx.fillRect(0, 0, targetW, targetH);
 
-          let finalCanvas = srcCanvas;
-          if (scale && scale !== 1.0) {
-            const targetW = Math.max(1, Math.round(width * scale));
-            const targetH = Math.max(1, Math.round(height * scale));
-            targetCanvas = new OffscreenCanvas(targetW, targetH);
-            const targetCtx = targetCanvas.getContext('2d');
+          if (srcBitmap) {
             targetCtx.imageSmoothingEnabled = true;
             targetCtx.imageSmoothingQuality = 'high';
-            targetCtx.drawImage(srcCanvas, 0, 0, targetW, targetH);
-            finalCanvas = targetCanvas;
+            targetCtx.drawImage(srcBitmap, 0, 0, targetW, targetH);
+            try { srcBitmap.close(); } catch (e) {}
+            srcBitmap = null;
+          } else {
+            const imgData = new ImageData(new Uint8ClampedArray(buffer), srcW, srcH);
+            if (targetW === srcW && targetH === srcH) {
+              targetCtx.putImageData(imgData, 0, 0);
+            } else {
+              const tmp = new OffscreenCanvas(srcW, srcH);
+              try {
+                tmp.getContext('2d').putImageData(imgData, 0, 0);
+                targetCtx.imageSmoothingEnabled = true;
+                targetCtx.imageSmoothingQuality = 'high';
+                targetCtx.drawImage(tmp, 0, 0, targetW, targetH);
+              } finally {
+                tmp.width = 0;
+                tmp.height = 0;
+              }
+            }
           }
 
-          const blob = await finalCanvas.convertToBlob({
+          const blob = await targetCanvas.convertToBlob({
             type: 'image/jpeg',
             quality: quality || 0.80
           });
           const jpegBuffer = await blob.arrayBuffer();
           self.postMessage({ id, success: true, jpegBuffer }, [jpegBuffer]);
         } finally {
-          srcCanvas.width = 0;
-          srcCanvas.height = 0;
-          if (targetCanvas) {
-            targetCanvas.width = 0;
-            targetCanvas.height = 0;
+          if (srcBitmap && typeof srcBitmap.close === 'function') {
+            try { srcBitmap.close(); } catch (e) {}
           }
+          targetCanvas.width = 0;
+          targetCanvas.height = 0;
         }
       } else {
+        if (bitmap && typeof bitmap.close === 'function') {
+          try { bitmap.close(); } catch (e) {}
+        }
         self.postMessage({ id, success: false, fallback: true, error: 'OffscreenCanvas unsupported in worker' });
       }
       return;

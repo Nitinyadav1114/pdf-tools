@@ -97,93 +97,93 @@ export const PIPELINE_CONFIGS = {
 
 const pipelineInstances = new Map();
 
+export function ensurePipelineProgress(toolKey) {
+  if (typeof document === 'undefined') return null;
+  if (pipelineInstances.has(toolKey)) return pipelineInstances.get(toolKey);
+
+  const cfg = PIPELINE_CONFIGS[toolKey];
+  if (!cfg) return null;
+
+  const container = document.getElementById(cfg.containerId);
+  if (!container) return null;
+
+  container.classList.add('pipeline-progress-card');
+
+  if (!container.querySelector('.pipeline-stepper-row')) {
+    const header = container.querySelector('.progress-header') || container.firstElementChild;
+    const stepperRow = document.createElement('div');
+    stepperRow.className = 'pipeline-stepper-row';
+
+    cfg.stages.forEach((stage, idx) => {
+      const stepNum = idx + 1;
+      const pill = document.createElement('div');
+      pill.className = `pipeline-step-pill ${stepNum === 1 ? 'step-active' : 'step-pending'}`;
+      pill.dataset.stepIndex = idx;
+      pill.innerHTML = `
+        <span class="step-indicator">
+          <span class="step-num">${stepNum}</span>
+          <svg class="step-check hidden w-3.5 h-3.5" aria-hidden="true"><use href="#lucide-check"></use></svg>
+        </span>
+        <span class="step-label">${escapeHtml(stage.name)}</span>
+      `;
+      stepperRow.appendChild(pill);
+
+      if (idx < cfg.stages.length - 1) {
+        const connector = document.createElement('div');
+        connector.className = 'pipeline-step-connector';
+        connector.dataset.connectorIndex = idx;
+        stepperRow.appendChild(connector);
+      }
+    });
+
+    if (header) {
+      container.insertBefore(stepperRow, header);
+    } else {
+      container.prepend(stepperRow);
+    }
+  }
+
+  const textEl = document.getElementById(cfg.textId);
+  if (textEl && !container.querySelector('.pipeline-subtext')) {
+    const parent = textEl.parentElement;
+    if (parent) {
+      const subtext = document.createElement('span');
+      subtext.className = 'pipeline-subtext';
+      subtext.textContent = `Stage 1 of ${cfg.stages.length} • Initializing...`;
+      textEl.after(subtext);
+    }
+  }
+
+  // Only attach observer when the tool's tab is actually activated
+  const percentEl = document.getElementById(cfg.percentId);
+  let observer = null;
+  if (percentEl && typeof MutationObserver !== 'undefined') {
+    observer = new MutationObserver(() => {
+      const text = percentEl.textContent || '0%';
+      const match = text.match(/(\d+)/);
+      const pct = match ? parseInt(match[1], 10) : 0;
+      updateStepperState(container, cfg, pct);
+    });
+    observer.observe(percentEl, { childList: true, characterData: true, subtree: true });
+  }
+
+  const instance = { container, cfg, observer };
+  pipelineInstances.set(toolKey, instance);
+  return instance;
+}
+
 export function initPipelineProgress() {
   if (typeof document === 'undefined') return;
-
-  Object.entries(PIPELINE_CONFIGS).forEach(([toolKey, cfg]) => {
-    const container = document.getElementById(cfg.containerId);
-    if (!container) return;
-
-    container.classList.add('pipeline-progress-card');
-
-    // 1. Inject Stepper Row if not present
-    if (!container.querySelector('.pipeline-stepper-row')) {
-      const header = container.querySelector('.progress-header') || container.firstElementChild;
-      const stepperRow = document.createElement('div');
-      stepperRow.className = 'pipeline-stepper-row';
-
-      cfg.stages.forEach((stage, idx) => {
-        const stepNum = idx + 1;
-        const pill = document.createElement('div');
-        pill.className = `pipeline-step-pill ${stepNum === 1 ? 'step-active' : 'step-pending'}`;
-        pill.dataset.stepIndex = idx;
-        pill.innerHTML = `
-          <span class="step-indicator">
-            <span class="step-num">${stepNum}</span>
-            <svg class="step-check hidden w-3.5 h-3.5" aria-hidden="true"><use href="#lucide-check"></use></svg>
-          </span>
-          <span class="step-label">${escapeHtml(stage.name)}</span>
-        `;
-        stepperRow.appendChild(pill);
-
-        if (idx < cfg.stages.length - 1) {
-          const connector = document.createElement('div');
-          connector.className = 'pipeline-step-connector';
-          connector.dataset.connectorIndex = idx;
-          stepperRow.appendChild(connector);
-        }
-      });
-
-      if (header) {
-        container.insertBefore(stepperRow, header);
-      } else {
-        container.prepend(stepperRow);
-      }
-    }
-
-    // 2. Inject Subtext under progressText if not present
-    const textEl = document.getElementById(cfg.textId);
-    if (textEl && !container.querySelector('.pipeline-subtext')) {
-      const parent = textEl.parentElement;
-      if (parent) {
-        const subtext = document.createElement('span');
-        subtext.className = 'pipeline-subtext';
-        subtext.textContent = `Stage 1 of ${cfg.stages.length} • Initializing...`;
-        textEl.after(subtext);
-      }
-    }
-
-    // 3. Inject Shimmer Highlight inside progress-bar-fill if not present
-    const bar = document.getElementById(cfg.barId);
-    if (bar && !bar.querySelector('.progress-shimmer-highlight')) {
-      bar.classList.add('relative', 'overflow-hidden');
-      const shimmer = document.createElement('div');
-      shimmer.className = 'progress-shimmer-highlight';
-      bar.appendChild(shimmer);
-    }
-
-    // 4. Attach MutationObserver to keep stepper states in sync with any width/percent changes
-    const percentEl = document.getElementById(cfg.percentId);
-    if (percentEl) {
-      const observer = new MutationObserver(() => {
-        const text = percentEl.textContent || '0%';
-        const match = text.match(/(\d+)/);
-        const pct = match ? parseInt(match[1], 10) : 0;
-        updateStepperState(container, cfg, pct);
-      });
-      observer.observe(percentEl, { childList: true, characterData: true, subtree: true });
-      pipelineInstances.set(toolKey, { container, cfg, observer });
-    }
-  });
-
-  // Export to window for testing / direct tab use
   window.updatePipelineProgress = updatePipelineProgress;
   window.resetPipelineProgress = resetPipelineProgress;
+  window.ensurePipelineProgress = ensurePipelineProgress;
 }
 
 export function updatePipelineProgress(toolKey, percent, statusText = '', subText = '') {
   const cfg = PIPELINE_CONFIGS[toolKey];
   if (!cfg) return;
+
+  ensurePipelineProgress(toolKey);
 
   const bar = document.getElementById(cfg.barId);
   const percentEl = document.getElementById(cfg.percentId);

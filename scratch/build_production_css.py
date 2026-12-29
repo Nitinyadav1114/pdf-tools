@@ -55,7 +55,7 @@ def build():
   height: 1em;
   overflow: hidden;
   vertical-align: middle;
-  font-display: block;
+  font-display: swap;
 }
 """
     parts.append(material_symbols_css)

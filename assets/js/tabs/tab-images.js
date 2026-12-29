@@ -13,8 +13,9 @@ import {
   showToast
 } from '../core/utils.js';
 import { isValidImageFile } from '../core/validators.js';
-import { ensurePdfLibLoaded } from '../core/engine-loader.js';
+import { ensurePdfLibLoaded, ensureSortableLoaded } from '../core/engine-loader.js';
 import { appWorkerPool } from '../core/worker-pool.js';
+import { yieldToMainThread } from '../core/device-profile.js';
 
 export async function handleImageFilesAdded(fileList) {
   if (!fileList || fileList.length === 0) return;
@@ -447,6 +448,7 @@ export async function executeImagesToPDF() {
         width: imgW,
         height: imgH,
       });
+      await yieldToMainThread();
     }
 
     if (imagesState.isCancelled) throw new Error('OPERATION_CANCELLED');
@@ -525,23 +527,27 @@ export function initImagesTab(switchTab, handleCompressFileSelected) {
     imagesOutputFilename
   } = elements;
 
-  if (window.Sortable && elements.imagesGrid) {
-    new Sortable(elements.imagesGrid, {
-      animation: 200,
-      handle: '.image-thumb-wrapper, .image-card-meta',
-      ghostClass: 'sortable-ghost',
-      chosenClass: 'sortable-chosen',
-      filter: '.btn-image-action',
-      preventOnFilter: false,
-      delay: 150,
-      delayOnTouchOnly: true,
-      touchStartThreshold: 5,
-      onEnd: () => {
-        const domIds = Array.from(elements.imagesGrid.children).map((card) => card.dataset.id);
-        imagesState.images.sort((a, b) => domIds.indexOf(a.id) - domIds.indexOf(b.id));
-        renderImagesGrid();
-      },
-    });
+  if (elements.imagesGrid) {
+    ensureSortableLoaded().then((SortableLib) => {
+      if (!SortableLib || !elements.imagesGrid || elements.imagesGrid._sortableBound) return;
+      elements.imagesGrid._sortableBound = true;
+      new SortableLib(elements.imagesGrid, {
+        animation: 150,
+        handle: '.image-thumb-wrapper, .image-card-meta',
+        ghostClass: 'sortable-ghost',
+        chosenClass: 'sortable-chosen',
+        filter: '.btn-image-action',
+        preventOnFilter: false,
+        delay: 120,
+        delayOnTouchOnly: true,
+        touchStartThreshold: 5,
+        onEnd: () => {
+          const domIds = Array.from(elements.imagesGrid.children).map((card) => card.dataset.id);
+          imagesState.images.sort((a, b) => domIds.indexOf(a.id) - domIds.indexOf(b.id));
+          renderImagesGrid();
+        },
+      });
+    }).catch(() => {});
   }
 
   if (imagesDropzone && imagesFileInput) {

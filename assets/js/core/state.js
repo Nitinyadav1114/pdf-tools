@@ -21,6 +21,7 @@ export const removeState = {
   totalPages: 0,
   selectedPages: new Set(), // 1-based page numbers marked for deletion
   pageRotations: new Map(), // pageNum -> degrees (0, 90, 180, 270)
+  customOrder: null,        // array of 1-based page numbers if user reordered via SortableJS
   outputBlob: null,
   outputUrl: null,
   isCancelled: false,
@@ -70,7 +71,7 @@ export const compressState = {
   arrayBuffer: null,
   pdfDoc: null,
   totalPages: 0,
-  preset: 'lossless', // 'lossless', 'recommended', 'balanced', 'extreme'
+  preset: 'recommended', // 'lossless', 'recommended', 'balanced', 'extreme'
   previewPageNum: 1,
   originalCanvasCache: null,
   outputBlob: null,

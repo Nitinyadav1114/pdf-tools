@@ -42,44 +42,155 @@ import { initSpotlightTracking } from './core/spotlight.js';
 import { getDeviceProfile } from './core/device-profile.js';
 export { initSpotlightTracking, getDeviceProfile };
 
-import { initMergeTab, setDefaultOutputFilename, handleMergeFilesAdded } from './tabs/tab-merge.js';
-import {
-  initRemoveTab,
-  handleRemoveFileSelected,
-  evictPageCanvas,
-  evictAllCanvases,
-  getOptimalCanvasBudget,
-  rehydratePageCanvas,
-  releaseRemoveMemory,
-  restoreRemoveThumbnailsIfNeeded,
-  MAX_ACTIVE_CANVASES
-} from './tabs/tab-remove.js';
-import { initSlidesTab, handleSlidesFileSelected, releaseSlidesMemory } from './tabs/tab-slides.js';
-import { initInvertTab, handleInvertFileSelected, releaseInvertMemory } from './tabs/tab-invert.js';
-import { initCompressTab, handleCompressFileSelected, releaseCompressMemory } from './tabs/tab-compress.js';
-import { initImagesTab, handleImageFilesAdded } from './tabs/tab-images.js';
-import {
-  initPdfToImagesTab,
-  handlePdfToImagesFileSelected,
-  cleanupGalleryMemory,
-  releasePdfToImagesMemory
-} from './tabs/tab-pdftoimages.js';
-import { initSplitTab, handleSplitFileSelected, parseRangeGroups } from './tabs/tab-split.js';
+import { ensurePdfLibLoaded, ensurePdfJsLoaded, ensureSortableLoaded, ensureAllPdfEngines, preloadEngineForTool, initEnginePreloader, injectPrefetchHint, prewarmPdfWorker, getEngineStatus } from './core/engine-loader.js';
+import { ensurePipelineProgress } from './core/pipeline-progress.js';
 import { initHomeTab } from './tabs/tab-home.js';
-import {
-  ensurePdfLibLoaded,
-  ensurePdfJsLoaded,
-  ensureAllPdfEngines,
-  preloadEngineForTool,
-  initEnginePreloader,
-  injectPrefetchHint,
-  prewarmPdfWorker,
-  getEngineStatus
-} from './core/engine-loader.js';
 
-// Configure PDF.js worker
+// Configure PDF.js worker if already present
 if (typeof window !== 'undefined' && window.pdfjsLib) {
   pdfjsLib.GlobalWorkerOptions.workerSrc = 'assets/vendor/pdf.worker.min.js';
+}
+
+const TAB_IMPORTERS = {
+  merge: () => import('./tabs/tab-merge.js'),
+  remove: () => import('./tabs/tab-remove.js'),
+  slides: () => import('./tabs/tab-slides.js'),
+  invert: () => import('./tabs/tab-invert.js'),
+  compress: () => import('./tabs/tab-compress.js'),
+  images: () => import('./tabs/tab-images.js'),
+  pdftoimages: () => import('./tabs/tab-pdftoimages.js'),
+  split: () => import('./tabs/tab-split.js')
+};
+
+const loadedTabModules = new Map();
+const pendingTabLoads = new Map();
+const initializedTabs = new Set();
+
+const handleCompressBridge = async (file) => {
+  const mod = await ensureTabLoaded('compress');
+  return mod && typeof mod.handleCompressFileSelected === 'function' ? mod.handleCompressFileSelected(file) : undefined;
+};
+const handleSplitBridge = async (file) => {
+  const mod = await ensureTabLoaded('split');
+  return mod && typeof mod.handleSplitFileSelected === 'function' ? mod.handleSplitFileSelected(file) : undefined;
+};
+const handleInvertBridge = async (file) => {
+  const mod = await ensureTabLoaded('invert');
+  return mod && typeof mod.handleInvertFileSelected === 'function' ? mod.handleInvertFileSelected(file) : undefined;
+};
+const handleMergeBridge = async (files) => {
+  const mod = await ensureTabLoaded('merge');
+  return mod && typeof mod.handleMergeFilesAdded === 'function' ? mod.handleMergeFilesAdded(files) : undefined;
+};
+const handleRemoveBridge = async (file) => {
+  const mod = await ensureTabLoaded('remove');
+  return mod && typeof mod.handleRemoveFileSelected === 'function' ? mod.handleRemoveFileSelected(file) : undefined;
+};
+const handleSlidesBridge = async (file) => {
+  const mod = await ensureTabLoaded('slides');
+  return mod && typeof mod.handleSlidesFileSelected === 'function' ? mod.handleSlidesFileSelected(file) : undefined;
+};
+const handlePdfToImagesBridge = async (file) => {
+  const mod = await ensureTabLoaded('pdftoimages');
+  return mod && typeof mod.handlePdfToImagesFileSelected === 'function' ? mod.handlePdfToImagesFileSelected(file) : undefined;
+};
+const handleImagesBridge = async (files) => {
+  const mod = await ensureTabLoaded('images');
+  return mod && typeof mod.handleImageFilesAdded === 'function' ? mod.handleImageFilesAdded(files) : undefined;
+};
+
+/**
+ * Dynamically imports and initializes a tool tab controller on first use.
+ * Preserves window.* compatibility bindings cleanly without parsing 200+ KB JS on Home boot.
+ */
+export async function ensureTabLoaded(tabName) {
+  if (!tabName || tabName === 'home' || !TAB_IMPORTERS[tabName]) return null;
+
+  if (loadedTabModules.has(tabName)) {
+    return loadedTabModules.get(tabName);
+  }
+  if (pendingTabLoads.has(tabName)) {
+    return pendingTabLoads.get(tabName);
+  }
+
+  const loadPromise = (async () => {
+    const mod = await TAB_IMPORTERS[tabName]();
+    loadedTabModules.set(tabName, mod);
+
+    const hasDom = typeof document !== 'undefined' && Boolean(document.getElementById('mergeTabView'));
+
+    if (tabName === 'merge') {
+      if (hasDom && !initializedTabs.has('merge')) {
+        initializedTabs.add('merge');
+        mod.initMergeTab(switchTab, handleCompressBridge);
+        mod.setDefaultOutputFilename();
+      }
+    } else if (tabName === 'remove') {
+      if (typeof window !== 'undefined') {
+        window.evictPageCanvas = mod.evictPageCanvas;
+        window.evictAllCanvases = mod.evictAllCanvases;
+        window.getOptimalCanvasBudget = mod.getOptimalCanvasBudget;
+        window.rehydratePageCanvas = mod.rehydratePageCanvas;
+        window.MAX_ACTIVE_CANVASES = mod.MAX_ACTIVE_CANVASES;
+      }
+      if (hasDom && !initializedTabs.has('remove')) {
+        initializedTabs.add('remove');
+        mod.initRemoveTab(switchTab, handleCompressBridge, handleSplitBridge);
+      }
+    } else if (tabName === 'slides') {
+      if (hasDom && !initializedTabs.has('slides')) {
+        initializedTabs.add('slides');
+        mod.initSlidesTab(switchTab, handleInvertBridge);
+      }
+    } else if (tabName === 'invert') {
+      if (hasDom && !initializedTabs.has('invert')) {
+        initializedTabs.add('invert');
+        mod.initInvertTab(switchTab);
+      }
+    } else if (tabName === 'compress') {
+      if (hasDom && !initializedTabs.has('compress')) {
+        initializedTabs.add('compress');
+        mod.initCompressTab(switchTab);
+      }
+    } else if (tabName === 'images') {
+      if (hasDom && !initializedTabs.has('images')) {
+        initializedTabs.add('images');
+        mod.initImagesTab(switchTab, handleCompressBridge);
+      }
+    } else if (tabName === 'pdftoimages') {
+      if (typeof window !== 'undefined') {
+        window.cleanupGalleryMemory = mod.cleanupGalleryMemory;
+      }
+      if (hasDom && !initializedTabs.has('pdftoimages')) {
+        initializedTabs.add('pdftoimages');
+        mod.initPdfToImagesTab();
+      }
+    } else if (tabName === 'split') {
+      if (typeof window !== 'undefined') {
+        window.parseRangeGroups = mod.parseRangeGroups;
+      }
+      if (hasDom && !initializedTabs.has('split')) {
+        initializedTabs.add('split');
+        mod.initSplitTab(switchTab, handleCompressBridge);
+      }
+    }
+
+    if (hasDom) {
+      ensurePipelineProgress(tabName);
+    }
+    return mod;
+  })();
+
+  pendingTabLoads.set(tabName, loadPromise);
+  try {
+    return await loadPromise;
+  } finally {
+    pendingTabLoads.delete(tabName);
+  }
+}
+
+export async function ensureAllTabsLoadedForTest() {
+  return Promise.all(Object.keys(TAB_IMPORTERS).map((name) => ensureTabLoaded(name)));
 }
 
 // Global Backward-Compatibility Bindings for Unit Tests & Integrations
@@ -97,15 +208,16 @@ if (typeof window !== 'undefined') {
   window.imagesState = imagesState;
   window.pdfToImagesState = pdfToImagesState;
   window.splitState = splitState;
-  window.parseRangeGroups = parseRangeGroups;
-  window.handleMergeFilesAdded = handleMergeFilesAdded;
-  window.handleCompressFileSelected = handleCompressFileSelected;
-  window.handleRemoveFileSelected = handleRemoveFileSelected;
-  window.handleSplitFileSelected = handleSplitFileSelected;
-  window.handleSlidesFileSelected = handleSlidesFileSelected;
-  window.handleInvertFileSelected = handleInvertFileSelected;
-  window.handlePdfToImagesFileSelected = handlePdfToImagesFileSelected;
-  window.handleImageFilesAdded = handleImageFilesAdded;
+  window.handleMergeFilesAdded = handleMergeBridge;
+  window.handleCompressFileSelected = handleCompressBridge;
+  window.handleRemoveFileSelected = handleRemoveBridge;
+  window.handleSplitFileSelected = handleSplitBridge;
+  window.handleSlidesFileSelected = handleSlidesBridge;
+  window.handleInvertFileSelected = handleInvertBridge;
+  window.handlePdfToImagesFileSelected = handlePdfToImagesBridge;
+  window.handleImageFilesAdded = handleImagesBridge;
+  window.ensureTabLoaded = ensureTabLoaded;
+  window.ensureAllTabsLoadedForTest = ensureAllTabsLoadedForTest;
   window.switchTab = switchTab;
   window.trackToolUsage = trackToolUsage;
   window.incrementProcessedCounter = incrementProcessedCounter;
@@ -114,6 +226,7 @@ if (typeof window !== 'undefined') {
   window.closeShareModal = closeShareModal;
   window.ensurePdfLibLoaded = ensurePdfLibLoaded;
   window.ensurePdfJsLoaded = ensurePdfJsLoaded;
+  window.ensureSortableLoaded = ensureSortableLoaded;
   window.ensureAllPdfEngines = ensureAllPdfEngines;
   window.preloadEngineForTool = preloadEngineForTool;
   window.injectPrefetchHint = injectPrefetchHint;
@@ -136,12 +249,6 @@ if (typeof window !== 'undefined') {
   window.rotateLightboxCW = rotateCW;
   window.triggerSuccessBurst = triggerSuccessBurst;
   window.triggerGlowPulse = triggerGlowPulse;
-  window.evictPageCanvas = evictPageCanvas;
-  window.evictAllCanvases = evictAllCanvases;
-  window.getOptimalCanvasBudget = getOptimalCanvasBudget;
-  window.cleanupGalleryMemory = cleanupGalleryMemory;
-  window.rehydratePageCanvas = rehydratePageCanvas;
-  window.MAX_ACTIVE_CANVASES = MAX_ACTIVE_CANVASES;
   window.checkOfflineReadiness = checkOfflineReadiness;
   window.initConnectivityMonitor = initConnectivityMonitor;
   window.openMobileDrawer = openMobileDrawer;
@@ -152,7 +259,6 @@ if (typeof window !== 'undefined') {
   window.initVersionBadge = initVersionBadge;
   window.getDeviceProfile = getDeviceProfile;
   window.releaseMemoryForTab = releaseMemoryForTab;
-
 }
 
 export function getActiveTabPrimaryButton() {
@@ -181,7 +287,7 @@ export function triggerActiveTabExecution() {
     if (typeof window.playAudioCue === 'function') window.playAudioCue('button');
     if (typeof window.triggerHaptic === 'function') window.triggerHaptic('medium');
     btn.classList.add('btn-keyboard-active');
-    setTimeout(() => btn.classList.remove('btn-keyboard-active'), 320);
+    setTimeout(() => btn.classList.remove('btn-keyboard-active'), 220);
     btn.click();
     return true;
   }
@@ -191,6 +297,7 @@ export function triggerActiveTabExecution() {
 export {
   ensurePdfLibLoaded,
   ensurePdfJsLoaded,
+  ensureSortableLoaded,
   ensureAllPdfEngines,
   preloadEngineForTool,
   initEnginePreloader,
@@ -202,16 +309,35 @@ export {
 export function releaseMemoryForTab(tabName) {
   if (!tabName) return;
   closeLightbox();
-  if (tabName === 'remove') releaseRemoveMemory();
-  else if (tabName === 'invert') releaseInvertMemory();
-  else if (tabName === 'compress') releaseCompressMemory();
-  else if (tabName === 'slides') releaseSlidesMemory();
-  else if (tabName === 'pdftoimages') releasePdfToImagesMemory();
+
+  const mod = loadedTabModules.get(tabName);
+  if (tabName === 'remove') {
+    if (mod && typeof mod.releaseRemoveMemory === 'function') {
+      mod.releaseRemoveMemory();
+    } else if (typeof window !== 'undefined' && typeof window.evictAllCanvases === 'function') {
+      window.evictAllCanvases();
+    } else if (typeof document !== 'undefined') {
+      document.querySelectorAll('.page-canvas').forEach((canvas) => {
+        canvas.width = 0;
+        canvas.height = 0;
+      });
+    }
+  } else if (tabName === 'invert' && mod && typeof mod.releaseInvertMemory === 'function') {
+    mod.releaseInvertMemory();
+  } else if (tabName === 'compress' && mod && typeof mod.releaseCompressMemory === 'function') {
+    mod.releaseCompressMemory();
+  } else if (tabName === 'slides' && mod && typeof mod.releaseSlidesMemory === 'function') {
+    mod.releaseSlidesMemory();
+  } else if (tabName === 'pdftoimages' && mod && typeof mod.releasePdfToImagesMemory === 'function') {
+    mod.releasePdfToImagesMemory();
+  } else if (tabName === 'split' && splitState) {
+    splitState.srcDoc = null;
+  }
 }
 
 /**
- * Tab Navigation Controller
- * Switches visible views, reclaims outgoing tab memory, updates titles, and updates URL hash.
+ * Instant Tab Navigation Controller
+ * Switches views synchronously with zero view-transition stalls, reclaims outgoing tab RAM, and lazy-loads modules.
  */
 export function switchTab(tab) {
   const prevTab = window.currentTab;
@@ -242,112 +368,94 @@ export function switchTab(tab) {
   } = elements;
 
   window.currentTab = tab;
-  const performDomUpdate = () => {
-    [tabHomeBtn, tabMergeBtn, tabRemoveBtn, tabSlidesBtn, tabInvertBtn, tabCompressBtn, tabImagesBtn, tabPdfToImagesBtn, tabSplitBtn].forEach((btn) => {
-      if (btn) btn.classList.remove('active');
-    });
 
-    [homeTabView, mergeTabView, removeTabView, slidesTabView, invertTabView, compressTabView, imagesTabView, pdfToImagesTabView, splitTabView].forEach((view) => {
-      if (view) view.classList.add('hidden');
-    });
+  [tabHomeBtn, tabMergeBtn, tabRemoveBtn, tabSlidesBtn, tabInvertBtn, tabCompressBtn, tabImagesBtn, tabPdfToImagesBtn, tabSplitBtn].forEach((btn) => {
+    if (btn) btn.classList.remove('active');
+  });
 
-    let activeBtn = null;
-    if (tab !== 'home') {
-      preloadEngineForTool(tab).catch(() => {});
-    }
+  [homeTabView, mergeTabView, removeTabView, slidesTabView, invertTabView, compressTabView, imagesTabView, pdfToImagesTabView, splitTabView].forEach((view) => {
+    if (view) view.classList.add('hidden');
+  });
 
-    if (tab === 'home') {
-      activeBtn = tabHomeBtn;
-      if (tabHomeBtn) tabHomeBtn.classList.add('active');
-      if (homeTabView) homeTabView.classList.remove('hidden');
-      if (appMainSubtitle) appMainSubtitle.textContent = '100% In-Browser & Private PDF Tools • Zero Server Uploads';
-    } else if (tab === 'merge') {
-      activeBtn = tabMergeBtn;
-      if (tabMergeBtn) tabMergeBtn.classList.add('active');
-      if (mergeTabView) mergeTabView.classList.remove('hidden');
-      if (appMainSubtitle) appMainSubtitle.textContent = 'Sort by timestamp or drag & drop to reorder';
-    } else if (tab === 'remove') {
-      activeBtn = tabRemoveBtn;
-      if (tabRemoveBtn) tabRemoveBtn.classList.add('active');
-      if (removeTabView) removeTabView.classList.remove('hidden');
-      if (appMainSubtitle) appMainSubtitle.textContent = 'Select, rotate, and organize pages with live visual preview';
-      if (prevTab && prevTab !== 'remove') {
-        restoreRemoveThumbnailsIfNeeded();
-      }
-    } else if (tab === 'slides') {
-      activeBtn = tabSlidesBtn;
-      if (tabSlidesBtn) tabSlidesBtn.classList.add('active');
-      if (slidesTabView) slidesTabView.classList.remove('hidden');
-      if (appMainSubtitle) appMainSubtitle.textContent = 'Fit 3 presentation slides per A4 page for printing & notes';
-    } else if (tab === 'invert') {
-      activeBtn = tabInvertBtn;
-      if (tabInvertBtn) tabInvertBtn.classList.add('active');
-      if (invertTabView) invertTabView.classList.remove('hidden');
-      if (appMainSubtitle) appMainSubtitle.textContent = 'Invert dark PDF pages to clean white paper for hardcopy printing';
-    } else if (tab === 'compress') {
-      activeBtn = tabCompressBtn;
-      if (tabCompressBtn) tabCompressBtn.classList.add('active');
-      if (compressTabView) compressTabView.classList.remove('hidden');
-      if (appMainSubtitle) appMainSubtitle.textContent = 'Compress and shrink large PDF files with zero or visually-lossless quality';
-    } else if (tab === 'images') {
-      activeBtn = tabImagesBtn;
-      if (tabImagesBtn) tabImagesBtn.classList.add('active');
-      if (imagesTabView) imagesTabView.classList.remove('hidden');
-      if (appMainSubtitle) appMainSubtitle.textContent = 'Convert JPG, PNG, and WebP images into a single clean PDF document';
-    } else if (tab === 'pdftoimages') {
-      activeBtn = tabPdfToImagesBtn;
-      if (tabPdfToImagesBtn) tabPdfToImagesBtn.classList.add('active');
-      if (pdfToImagesTabView) pdfToImagesTabView.classList.remove('hidden');
-      if (appMainSubtitle) appMainSubtitle.textContent = 'Convert PDF pages into high-resolution JPG or PNG images & download as ZIP';
-    } else if (tab === 'split') {
-      activeBtn = tabSplitBtn;
-      if (tabSplitBtn) tabSplitBtn.classList.add('active');
-      if (splitTabView) splitTabView.classList.remove('hidden');
-      if (appMainSubtitle) appMainSubtitle.textContent = 'Extract specific page ranges or split into multiple separate PDF documents';
-    }
+  let activeBtn = null;
+  if (tab !== 'home') {
+    preloadEngineForTool(tab).catch(() => {});
+  }
 
-    if (activeBtn && typeof activeBtn.scrollIntoView === 'function') {
+  if (tab === 'home') {
+    activeBtn = tabHomeBtn;
+    if (tabHomeBtn) tabHomeBtn.classList.add('active');
+    if (homeTabView) homeTabView.classList.remove('hidden');
+    if (appMainSubtitle) appMainSubtitle.textContent = '100% In-Browser & Private PDF Tools • Zero Server Uploads';
+  } else if (tab === 'merge') {
+    activeBtn = tabMergeBtn;
+    if (tabMergeBtn) tabMergeBtn.classList.add('active');
+    if (mergeTabView) mergeTabView.classList.remove('hidden');
+    if (appMainSubtitle) appMainSubtitle.textContent = 'Sort by timestamp or drag & drop to reorder';
+  } else if (tab === 'remove') {
+    activeBtn = tabRemoveBtn;
+    if (tabRemoveBtn) tabRemoveBtn.classList.add('active');
+    if (removeTabView) removeTabView.classList.remove('hidden');
+    if (appMainSubtitle) appMainSubtitle.textContent = 'Select, rotate, and organize pages with live visual preview';
+  } else if (tab === 'slides') {
+    activeBtn = tabSlidesBtn;
+    if (tabSlidesBtn) tabSlidesBtn.classList.add('active');
+    if (slidesTabView) slidesTabView.classList.remove('hidden');
+    if (appMainSubtitle) appMainSubtitle.textContent = 'Fit 3 presentation slides per A4 page for printing & notes';
+  } else if (tab === 'invert') {
+    activeBtn = tabInvertBtn;
+    if (tabInvertBtn) tabInvertBtn.classList.add('active');
+    if (invertTabView) invertTabView.classList.remove('hidden');
+    if (appMainSubtitle) appMainSubtitle.textContent = 'Invert dark PDF pages to clean white paper for hardcopy printing';
+  } else if (tab === 'compress') {
+    activeBtn = tabCompressBtn;
+    if (tabCompressBtn) tabCompressBtn.classList.add('active');
+    if (compressTabView) compressTabView.classList.remove('hidden');
+    if (appMainSubtitle) appMainSubtitle.textContent = 'Compress and shrink large PDF files with zero or visually-lossless quality';
+  } else if (tab === 'images') {
+    activeBtn = tabImagesBtn;
+    if (tabImagesBtn) tabImagesBtn.classList.add('active');
+    if (imagesTabView) imagesTabView.classList.remove('hidden');
+    if (appMainSubtitle) appMainSubtitle.textContent = 'Convert JPG, PNG, and WebP images into a single clean PDF document';
+  } else if (tab === 'pdftoimages') {
+    activeBtn = tabPdfToImagesBtn;
+    if (tabPdfToImagesBtn) tabPdfToImagesBtn.classList.add('active');
+    if (pdfToImagesTabView) pdfToImagesTabView.classList.remove('hidden');
+    if (appMainSubtitle) appMainSubtitle.textContent = 'Convert PDF pages into high-resolution JPG or PNG images & download as ZIP';
+  } else if (tab === 'split') {
+    activeBtn = tabSplitBtn;
+    if (tabSplitBtn) tabSplitBtn.classList.add('active');
+    if (splitTabView) splitTabView.classList.remove('hidden');
+    if (appMainSubtitle) appMainSubtitle.textContent = 'Extract specific page ranges or split into multiple separate PDF documents';
+  }
+
+  // Defer scrollIntoView to post-paint rAF without smooth scroll stall
+  if (activeBtn && typeof activeBtn.scrollIntoView === 'function' && typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(() => {
       try {
-        activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-      } catch (e) {
-        // Fallback
-      }
-    }
-
-    // Update floating mobile navigation label & icon
-    const mobileNavTitle = document.getElementById('mobileNavCurrentTitle');
-    const mobileNavIcon = document.getElementById('mobileNavCurrentIcon');
-    if (mobileNavTitle && mobileNavIcon) {
-      const toolMeta = {
-        home: { title: 'All Tools', icon: 'grid' },
-        merge: { title: 'Merge PDFs', icon: 'merge' },
-        split: { title: 'Split PDF', icon: 'split' },
-        remove: { title: 'Remove Pages', icon: 'scissors' },
-        slides: { title: 'Slides to A4', icon: 'layers' },
-        invert: { title: 'Invert Colors', icon: 'sun-moon' },
-        compress: { title: 'Compress PDF', icon: 'minimize-2' },
-        images: { title: 'Image to PDF', icon: 'images' },
-        pdftoimages: { title: 'PDF to Images', icon: 'file-image' }
-      };
-      const meta = toolMeta[tab] || { title: 'All Tools', icon: 'grid' };
-      mobileNavTitle.textContent = meta.title;
-      mobileNavIcon.innerHTML = `<svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true"><use href="#lucide-${meta.icon}"></use></svg>`;
-    }
-  };
-
-  const hasReducedMotion = typeof window !== 'undefined' &&
-    window.matchMedia &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  let transitionPromise;
-  if (typeof document !== 'undefined' && document.startViewTransition && !hasReducedMotion) {
-    const vt = document.startViewTransition(() => {
-      performDomUpdate();
+        activeBtn.scrollIntoView({ behavior: 'auto', inline: 'center', block: 'nearest' });
+      } catch (e) {}
     });
-    transitionPromise = vt.ready.catch(() => {});
-  } else {
-    performDomUpdate();
-    transitionPromise = Promise.resolve();
+  }
+
+  // Update floating mobile navigation label & icon
+  const mobileNavTitle = document.getElementById('mobileNavCurrentTitle');
+  const mobileNavIcon = document.getElementById('mobileNavCurrentIcon');
+  if (mobileNavTitle && mobileNavIcon) {
+    const toolMeta = {
+      home: { title: 'All Tools', icon: 'grid' },
+      merge: { title: 'Merge PDFs', icon: 'merge' },
+      split: { title: 'Split PDF', icon: 'split' },
+      remove: { title: 'Remove Pages', icon: 'scissors' },
+      slides: { title: 'Slides to A4', icon: 'layers' },
+      invert: { title: 'Invert Colors', icon: 'sun-moon' },
+      compress: { title: 'Compress PDF', icon: 'minimize-2' },
+      images: { title: 'Image to PDF', icon: 'images' },
+      pdftoimages: { title: 'PDF to Images', icon: 'file-image' }
+    };
+    const meta = toolMeta[tab] || { title: 'All Tools', icon: 'grid' };
+    mobileNavTitle.textContent = meta.title;
+    mobileNavIcon.innerHTML = `<svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true"><use href="#lucide-${meta.icon}"></use></svg>`;
   }
 
   if (prevTab !== undefined && prevTab !== tab && typeof window !== 'undefined' && window.history && window.history.replaceState) {
@@ -360,12 +468,25 @@ export function switchTab(tab) {
     triggerHaptic('light');
   }
   trackToolUsage(tab, 'viewed');
-  return transitionPromise;
+
+  const readyPromise = tab === 'home'
+    ? Promise.resolve(null)
+    : ensureTabLoaded(tab).then((mod) => {
+        if (tab === 'remove' && prevTab && prevTab !== 'remove' && mod && typeof mod.restoreRemoveThumbnailsIfNeeded === 'function') {
+          mod.restoreRemoveThumbnailsIfNeeded();
+        }
+        return mod;
+      }).catch((err) => {
+        console.warn(`[App] Lazy load error for tab "${tab}":`, err);
+        return null;
+      });
+
+  return readyPromise;
 }
 
 
 /**
- * Opens the mobile tool selector bottom drawer with fluid spring physics.
+ * Opens the mobile tool selector bottom drawer cleanly.
  */
 export function openMobileDrawer() {
   const mobileToolsDrawer = document.getElementById('mobileToolsDrawer');
@@ -414,7 +535,7 @@ export function closeMobileDrawer() {
       mobileToolsDrawer.classList.add('hidden');
       mobileToolsDrawer.classList.remove('drawer-closing');
     }
-  }, 280);
+  }, 220);
 }
 
 /**
@@ -439,7 +560,7 @@ export async function initVersionBadge() {
 }
 
 /**
- * Main Application Bootloader
+ * Main Application Bootloader (Loads only Home & shell upfront; tool tabs lazy-load on first visit)
  */
 export async function init() {
   if (!document.getElementById('mergeTabView')) {
@@ -453,26 +574,16 @@ export async function init() {
   initConfetti();
   initSpotlightTracking();
   initVersionBadge();
-  setDefaultOutputFilename();
 
-  // Initialize individual tool tabs
-  initMergeTab(switchTab, handleCompressFileSelected);
-  initRemoveTab(switchTab, handleCompressFileSelected, handleSplitFileSelected);
-  initSlidesTab(switchTab, handleInvertFileSelected);
-  initInvertTab(switchTab);
-  initCompressTab(switchTab);
-  initImagesTab(switchTab, handleCompressFileSelected);
-  initPdfToImagesTab();
-  initSplitTab(switchTab, handleCompressFileSelected);
   initHomeTab(switchTab, {
-    handleMergeFilesAdded,
-    handleCompressFileSelected,
-    handleRemoveFileSelected,
-    handleSplitFileSelected,
-    handleSlidesFileSelected,
-    handleInvertFileSelected,
-    handlePdfToImagesFileSelected,
-    handleImageFilesAdded
+    handleMergeFilesAdded: handleMergeBridge,
+    handleCompressFileSelected: handleCompressBridge,
+    handleRemoveFileSelected: handleRemoveBridge,
+    handleSplitFileSelected: handleSplitBridge,
+    handleSlidesFileSelected: handleSlidesBridge,
+    handleInvertFileSelected: handleInvertBridge,
+    handlePdfToImagesFileSelected: handlePdfToImagesBridge,
+    handleImageFilesAdded: handleImagesBridge
   });
 
   // Navigation tab bar click listener
@@ -485,7 +596,6 @@ export async function init() {
       }
     });
   }
-  // Delegated click listener above handles all .nav-tab buttons
 
   initPWAInstallBanner();
   initConnectivityMonitor();
@@ -630,7 +740,7 @@ export async function init() {
             type: 'application/pdf',
             lastModified: Date.now(),
           });
-          handleSlidesFileSelected(sampleFile);
+          handleSlidesBridge(sampleFile);
         })
         .catch((err) => console.warn('Could not load demo sample:', err));
     }
@@ -646,7 +756,7 @@ export async function init() {
             type: 'application/pdf',
             lastModified: Date.now(),
           });
-          handleInvertFileSelected(sampleFile);
+          handleInvertBridge(sampleFile);
         })
         .catch((err) => console.warn('Could not load demo sample:', err));
     }
@@ -660,7 +770,7 @@ export async function init() {
             type: 'application/pdf',
             lastModified: Date.now(),
           });
-          handleCompressFileSelected(sampleFile);
+          handleCompressBridge(sampleFile);
         })
         .catch((err) => console.warn('Could not load demo sample:', err));
     }
