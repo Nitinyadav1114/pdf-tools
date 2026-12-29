@@ -53,6 +53,10 @@ export function parsePageInput(inputStr, totalPages) {
   const parts = inputStr.split(/[\s,]+/);
   for (const part of parts) {
     if (!part) continue;
+    if (part.toLowerCase() === 'all') {
+      for (let p = 1; p <= totalPages; p++) set.add(p);
+      continue;
+    }
     if (part.includes('-')) {
       const [startStr, endStr] = part.split('-');
       const start = parseInt(startStr, 10);
@@ -97,7 +101,7 @@ export function validatePageInput(inputStr, totalPages) {
   const parts = inputStr.split(/[\s,]+/);
   const outOfBounds = [];
   for (const part of parts) {
-    if (!part) continue;
+    if (!part || part.toLowerCase() === 'all') continue;
     if (part.includes('-')) {
       const [startStr, endStr] = part.split('-');
       const s = parseInt(startStr, 10);

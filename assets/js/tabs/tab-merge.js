@@ -19,6 +19,17 @@ import { ensureAllPdfEngines, ensurePdfLibLoaded, ensureSortableLoaded } from '.
 import { getPdfDocumentOptions, safeCleanupPdfPage, yieldToMainThread } from '../core/device-profile.js';
 
 let sortableInstance = null;
+let mergeMetaToken = 0;
+let mergeProgressHideTimer = null;
+
+export function releaseMergeMemory() {
+  mergeMetaToken++;
+  if (mergeState.mergedUrl && (!elements.resultCard || elements.resultCard.classList.contains('hidden'))) {
+    URL.revokeObjectURL(mergeState.mergedUrl);
+    mergeState.mergedUrl = null;
+    mergeState.mergedBlob = null;
+  }
+}
 
 export function setDefaultOutputFilename() {
   if (!elements.outputFilenameInput) return;
@@ -86,11 +97,17 @@ export async function handleMergeFilesAdded(fileList) {
 }
 
 async function processMergeMetadata() {
+  const token = ++mergeMetaToken;
   await ensureAllPdfEngines().catch(() => {});
-  for (const item of mergeState.files) {
+  if (token !== mergeMetaToken) return;
+
+  const snapshot = [...mergeState.files];
+  for (const item of snapshot) {
+    if (token !== mergeMetaToken || !mergeState.files.includes(item)) return;
     if (item.pageCount === null) {
       try {
         const arrayBuffer = await item.file.arrayBuffer();
+        if (token !== mergeMetaToken) return;
 
         if (window.pdfjsLib) {
           let pdfDoc = null;
@@ -100,6 +117,7 @@ async function processMergeMetadata() {
               getPdfDocumentOptions(new Uint8Array(arrayBuffer.slice(0)))
             );
             pdfDoc = await loadingTask.promise;
+            if (token !== mergeMetaToken) return;
             item.pageCount = pdfDoc.numPages;
 
             page = await pdfDoc.getPage(1);
@@ -120,6 +138,7 @@ async function processMergeMetadata() {
           }
         }
 
+        if (token !== mergeMetaToken) return;
         if (item.pageCount === null && window.PDFLib) {
           try {
             const srcDoc = await PDFLib.PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
@@ -132,11 +151,14 @@ async function processMergeMetadata() {
         console.warn('Could not read metadata for:', item.name, err);
         if (item.pageCount === null) item.pageCount = '—';
       }
+      if (token !== mergeMetaToken) return;
       updateMergeCardMetadata(item);
       await yieldToMainThread();
     }
   }
-  updateMergeSummaryStats();
+  if (token === mergeMetaToken) {
+    updateMergeSummaryStats();
+  }
 }
 
 function updateMergeCardMetadata(item) {
@@ -226,9 +248,9 @@ function removeMergeItem(id) {
 }
 
 export function clearAllMergeFiles() {
+  mergeMetaToken++;
   if (mergeState.files.length === 0) return;
   mergeState.files = [];
-  if (elements.manageSection) elements.manageSection.classList.add('hidden');
   if (elements.resultCard) elements.resultCard.classList.add('hidden');
   if (mergeState.mergedUrl) {
     URL.revokeObjectURL(mergeState.mergedUrl);
@@ -236,11 +258,17 @@ export function clearAllMergeFiles() {
     mergeState.mergedBlob = null;
   }
   if (elements.fileInput) elements.fileInput.value = '';
+  renderMergeFileList();
 }
 
 export function renderMergeFileList() {
   if (!elements.fileListEl) return;
   if (mergeState.files.length === 0) {
+    elements.fileListEl.querySelectorAll('canvas').forEach((c) => {
+      c.width = 0;
+      c.height = 0;
+    });
+    elements.fileListEl.innerHTML = '';
     if (elements.manageSection) elements.manageSection.classList.add('hidden');
     return;
   }
@@ -259,26 +287,26 @@ export function renderMergeFileList() {
 
     const thumbHtml = item.thumbnailUrl
       ? `<img src="${item.thumbnailUrl}" class="w-full h-full object-cover" alt="Page 1 preview">`
-      : `<span class="material-symbols-outlined text-[24px]">picture_as_pdf</span>`;
+      : `<svg class="w-6 h-6 shrink-0" aria-hidden="true"><use href="#lucide-file-text"></use></svg>`;
 
     card.innerHTML = `
       <!-- Card Header Row -->
       <div class="flex items-start justify-between gap-2 mb-3">
         <div class="flex items-center gap-2">
           <span class="drag-handle text-slate-400 group-hover:text-primary-container dark:group-hover:text-indigo-400 transition-colors cursor-grab p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800" title="Drag to reorder" aria-label="Drag handle">
-            <span class="material-symbols-outlined text-[20px]">drag_indicator</span>
+            <svg class="w-5 h-5 shrink-0" aria-hidden="true"><use href="#lucide-grip-vertical"></use></svg>
           </span>
           <span class="index-pill w-6 h-6 rounded-full bg-indigo-50 dark:bg-indigo-950/80 text-primary-container dark:text-indigo-300 text-xs font-bold flex items-center justify-center border border-indigo-100 dark:border-indigo-900/60 shadow-sm">${index + 1}</span>
         </div>
         <div class="card-header-actions file-actions flex items-center gap-1">
-          <button class="btn-card-action btn-up w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" title="Move Up" ${index === 0 ? 'disabled style="opacity: 0.3; cursor: not-allowed;"' : ''}>
-            <span class="material-symbols-outlined text-[16px]">expand_less</span>
+          <button type="button" class="btn-card-action btn-up w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" title="Move Up" aria-label="Move up" ${index === 0 ? 'disabled style="opacity: 0.3; cursor: not-allowed;"' : ''}>
+            <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-chevron-up"></use></svg>
           </button>
-          <button class="btn-card-action btn-down w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" title="Move Down" ${index === mergeState.files.length - 1 ? 'disabled style="opacity: 0.3; cursor: not-allowed;"' : ''}>
-            <span class="material-symbols-outlined text-[16px]">expand_more</span>
+          <button type="button" class="btn-card-action btn-down w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" title="Move Down" aria-label="Move down" ${index === mergeState.files.length - 1 ? 'disabled style="opacity: 0.3; cursor: not-allowed;"' : ''}>
+            <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-chevron-down"></use></svg>
           </button>
-          <button class="btn-card-action btn-delete w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/50 transition-colors" title="Remove PDF">
-            <span class="material-symbols-outlined text-[16px]">close</span>
+          <button type="button" class="btn-card-action btn-delete w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/50 transition-colors" title="Remove PDF" aria-label="Remove PDF">
+            <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-x"></use></svg>
           </button>
         </div>
       </div>
@@ -297,7 +325,7 @@ export function renderMergeFileList() {
       <!-- Card Footer Row -->
       <div class="card-footer-row flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800/80">
         <div class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 bg-slate-100/70 dark:bg-slate-900/70 px-2.5 py-1 rounded-lg border border-slate-200/50 dark:border-slate-800">
-          <span class="material-symbols-outlined text-[13px]">schedule</span>
+          <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true"><use href="#lucide-clock"></use></svg>
           <span>${formattedDate}</span>
         </div>
         <span class="page-range-pill text-[11px] font-semibold text-primary-container dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/70 px-2.5 py-1 rounded-lg border border-indigo-100/70 dark:border-indigo-900/50">${item.pageCount ? `Pages 1–${item.pageCount}` : 'Pages 1+'}</span>
@@ -386,6 +414,10 @@ export async function mergePdfs() {
     return;
   }
 
+  if (mergeProgressHideTimer) {
+    clearTimeout(mergeProgressHideTimer);
+    mergeProgressHideTimer = null;
+  }
   elements.mergeBtn.disabled = true;
   mergeState.isCancelled = false;
   if (elements.progressContainer) elements.progressContainer.classList.remove('hidden');
@@ -477,8 +509,9 @@ export async function mergePdfs() {
   } finally {
     mergeState.isCancelled = false;
     if (elements.mergeBtn) elements.mergeBtn.disabled = false;
-    setTimeout(() => {
+    mergeProgressHideTimer = setTimeout(() => {
       if (elements.progressContainer) elements.progressContainer.classList.add('hidden');
+      mergeProgressHideTimer = null;
     }, 800);
   }
 }

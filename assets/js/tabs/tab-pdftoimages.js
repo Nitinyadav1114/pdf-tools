@@ -12,7 +12,8 @@ import {
   parsePageInput,
   isPasswordProtectedError,
   trackToolUsage,
-  handleSharePdf
+  handleSharePdf,
+  showToast
 } from '../core/utils.js';
 import { isValidPdfFile } from '../core/validators.js';
 import { ensurePdfJsLoaded } from '../core/engine-loader.js';
@@ -125,13 +126,21 @@ export async function convertPdfToImages() {
     }
   }
 
+  if (elements.pdfToImagesExecuteBtn) {
+    if (elements.pdfToImagesExecuteBtn.disabled) return;
+    elements.pdfToImagesExecuteBtn.disabled = true;
+  }
+
   const profile = getDeviceProfile();
   const safetyChoice = await promptMobileJobSafety({
     fileSizeBytes: pdfToImagesState.file ? pdfToImagesState.file.size : (pdfToImagesState.arrayBuffer ? pdfToImagesState.arrayBuffer.byteLength : 0),
     pageCount: targetPages.length,
     safeCapLabel: `Max ${profile.maxPdfToImageScale}x Scale + Page Cleanup`
   });
-  if (safetyChoice === 'cancel') return;
+  if (safetyChoice === 'cancel') {
+    if (elements.pdfToImagesExecuteBtn) elements.pdfToImagesExecuteBtn.disabled = false;
+    return;
+  }
   const allowUncapped = safetyChoice === 'uncapped';
 
   const mimeType = pdfToImagesState.format === 'png' ? 'image/png' : 'image/jpeg';
@@ -145,7 +154,6 @@ export async function convertPdfToImages() {
   }
   const prefix = (elements.pdfToImagesOutputPrefix ? elements.pdfToImagesOutputPrefix.value.trim() : '') || 'page';
 
-  if (elements.pdfToImagesExecuteBtn) elements.pdfToImagesExecuteBtn.disabled = true;
   pdfToImagesState.isCancelled = false;
   pdfToImagesState.isConverting = true;
   if (elements.pdfToImagesProgressContainer) elements.pdfToImagesProgressContainer.classList.remove('hidden');
@@ -158,6 +166,11 @@ export async function convertPdfToImages() {
     await ensurePdfJsLoaded().catch(() => {});
     if (!window.pdfjsLib) {
       throw new Error('PDF.js engine could not be loaded.');
+    }
+    if (!pdfToImagesState.pdfjsDoc && pdfToImagesState.arrayBuffer) {
+      pdfToImagesState.pdfjsDoc = await pdfjsLib.getDocument(
+        getPdfDocumentOptions(new Uint8Array(pdfToImagesState.arrayBuffer.slice(0)))
+      ).promise;
     }
 
     cleanupGalleryMemory();
@@ -245,6 +258,11 @@ export async function convertPdfToImages() {
         canvas.height = 0;
       }
 
+      if (!blob) {
+        if (thumbUrl) URL.revokeObjectURL(thumbUrl);
+        throw new Error('Failed to encode image for page ' + pageNum);
+      }
+
       const dataUrl = URL.createObjectURL(blob);
       const filename = `${prefix}_page_${String(pageNum).padStart(3, '0')}.${ext}`;
 
@@ -288,6 +306,11 @@ export async function convertPdfToImages() {
       elements.pdfToImagesResultCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
   } catch (err) {
+    // Revoke any ObjectURLs already minted during a cancelled or failed batch
+    generatedImages.forEach((img) => {
+      if (img.dataUrl) URL.revokeObjectURL(img.dataUrl);
+      if (img.thumbUrl && img.thumbUrl !== img.dataUrl) URL.revokeObjectURL(img.thumbUrl);
+    });
     if (err.message === 'OPERATION_CANCELLED') {
       console.log('PDF to images conversion cancelled.');
       if (elements.pdfToImagesProgressContainer) elements.pdfToImagesProgressContainer.classList.add('hidden');
@@ -366,6 +389,21 @@ export function showPdfImagePreviewModal(img, idx = 0, total = 0) {
   window.open(img.dataUrl, '_blank');
 }
 
+async function buildPdfImagesZipBlob() {
+  if (pdfToImagesState.zipBlob) return pdfToImagesState.zipBlob;
+  const zipFiles = [];
+  for (const img of pdfToImagesState.images) {
+    const arrayBuf = await img.blob.arrayBuffer();
+    zipFiles.push({
+      name: img.name,
+      data: new Uint8Array(arrayBuf),
+    });
+  }
+  const zipBlob = createZipArchive(zipFiles);
+  pdfToImagesState.zipBlob = zipBlob;
+  return zipBlob;
+}
+
 export async function downloadAllPdfImagesZip() {
   if (!pdfToImagesState.images || pdfToImagesState.images.length === 0) {
     showToast('No converted images available.', 'warning');
@@ -378,17 +416,7 @@ export async function downloadAllPdfImagesZip() {
       elements.pdfToImagesDownloadZipBtn.textContent = 'Generating ZIP...';
     }
 
-    const zipFiles = [];
-    for (const img of pdfToImagesState.images) {
-      const arrayBuf = await img.blob.arrayBuffer();
-      zipFiles.push({
-        name: img.name,
-        data: new Uint8Array(arrayBuf),
-      });
-    }
-
-    const zipBlob = createZipArchive(zipFiles);
-    pdfToImagesState.zipBlob = zipBlob;
+    const zipBlob = await buildPdfImagesZipBlob();
 
     const prefix = (elements.pdfToImagesOutputPrefix ? elements.pdfToImagesOutputPrefix.value.trim() : '') || 'converted_images';
     const zipFilename = `${prefix}_images.zip`;
@@ -402,7 +430,7 @@ export async function downloadAllPdfImagesZip() {
     document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(downloadUrl), 10000);
 
-    trackToolUsage('pdftoimages_zip_downloaded');
+    trackToolUsage('pdftoimages_zip_downloaded', 'zip_download');
   } catch (err) {
     console.error('Failed to create ZIP:', err);
     showToast('Failed to generate ZIP archive: ' + (err.message || 'Unknown error'), 'error');
@@ -410,12 +438,8 @@ export async function downloadAllPdfImagesZip() {
     if (elements.pdfToImagesDownloadZipBtn) {
       elements.pdfToImagesDownloadZipBtn.disabled = false;
       elements.pdfToImagesDownloadZipBtn.innerHTML = `
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-          <polyline points="7 10 12 15 17 10"></polyline>
-          <line x1="12" y1="15" x2="12" y2="3"></line>
-        </svg>
-        📦 Download All as ZIP
+        <svg class="w-[18px] h-[18px] shrink-0" aria-hidden="true"><use href="#lucide-folder-zip"></use></svg>
+        <span>Download All as ZIP</span>
       `;
     }
   }
@@ -429,9 +453,10 @@ export async function sharePdfImages() {
 
   const prefix = (elements.pdfToImagesOutputPrefix ? elements.pdfToImagesOutputPrefix.value.trim() : '') || 'converted_images';
 
-  if (pdfToImagesState.zipBlob) {
-    handleSharePdf(pdfToImagesState.zipBlob, `${prefix}_images.zip`, 'application/zip');
-  } else if (pdfToImagesState.images && pdfToImagesState.images.length > 0) {
+  if (pdfToImagesState.images.length > 1 || pdfToImagesState.zipBlob) {
+    const zipBlob = await buildPdfImagesZipBlob();
+    handleSharePdf(zipBlob, `${prefix}_images.zip`, 'application/zip');
+  } else {
     const firstImg = pdfToImagesState.images[0];
     handleSharePdf(firstImg.blob, firstImg.name, firstImg.blob.type || 'image/jpeg');
   }

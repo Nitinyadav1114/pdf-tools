@@ -1,6 +1,8 @@
-import os, re
+import os
+import re
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
 
 def minify_css(css: str) -> str:
     # Ensure space around */ and * to prevent accidental unclosed comments
@@ -9,17 +11,19 @@ def minify_css(css: str) -> str:
     css = re.sub(r'/\*[\s\S]*?\*/', '', css)
     # Normalize whitespace
     css = re.sub(r'\s+', ' ', css)
-    # Remove space around delimiters
-    css = re.sub(r'\s*([\{\}\:;,>~\+])\s*', r'\1', css)
+    # Remove space around delimiters (keep spaces around + for calc(a + b))
+    css = re.sub(r'\s*([\{\}\:;,>~])\s*', r'\1', css)
     # Remove trailing semicolons before closing brace
     css = re.sub(r';\}', '}', css)
     return css.strip()
 
+
 FILES = [
     'assets/css/tailwind.dist.css',
-    'assets/css/core/modern-design-system.css',
     'assets/css/core/variables.css',
     'assets/css/core/base.css',
+    'assets/css/core/modern-design-system.css',
+    'assets/css/core/home.css',
     'assets/css/components/nav.css',
     'assets/css/components/dropzone.css',
     'assets/css/components/cards.css',
@@ -32,45 +36,22 @@ FILES = [
     'assets/css/core/responsive.css',
 ]
 
-def build():
+
+def compile_bundle() -> tuple[str, str]:
     parts = []
-
-    # Modern Material Symbols containment baseline
-    material_symbols_css = """
-.material-symbols-outlined {
-  font-family: 'Material Symbols Outlined';
-  font-weight: normal;
-  font-style: normal;
-  font-size: 24px;
-  line-height: 1;
-  letter-spacing: normal;
-  text-transform: none;
-  display: inline-block;
-  white-space: nowrap;
-  word-wrap: normal;
-  direction: ltr;
-  -webkit-font-feature-settings: 'liga';
-  -webkit-font-smoothing: antialiased;
-  width: 1em;
-  height: 1em;
-  overflow: hidden;
-  vertical-align: middle;
-  font-display: swap;
-}
-"""
-    parts.append(material_symbols_css)
-
     for rel_path in FILES:
         abs_path = os.path.join(REPO_ROOT, rel_path)
-        if os.path.exists(abs_path):
-            with open(abs_path, "r", encoding="utf-8") as f:
-                parts.append(f.read())
-        else:
-            print(f"Warning: {abs_path} not found!")
+        if not os.path.exists(abs_path):
+            raise FileNotFoundError(f"Missing CSS source file: {rel_path}")
+        with open(abs_path, 'r', encoding='utf-8') as f:
+            parts.append(f.read())
 
     combined = "\n".join(parts)
-    minified = minify_css(combined)
+    return combined, minify_css(combined)
 
+
+def build() -> None:
+    combined, minified = compile_bundle()
     out_dir = os.path.join(REPO_ROOT, "assets", "css")
     os.makedirs(out_dir, exist_ok=True)
     out_file = os.path.join(out_dir, "bundle.min.css")
@@ -79,6 +60,7 @@ def build():
 
     print(f"Original total size: {len(combined)} bytes")
     print(f"Minified bundle size: {len(minified)} bytes (saved {len(combined) - len(minified)} bytes)")
+
 
 if __name__ == '__main__':
     build()

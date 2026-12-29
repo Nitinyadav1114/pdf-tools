@@ -1,25 +1,10 @@
-const CACHE_NAME = 'pdf-tools-2026.12.28.00007';
+const CACHE_NAME = 'pdf-tools-2026.12.29.00010';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './manifest.json',
   './version.json',
   './assets/css/bundle.min.css',
-  './assets/css/core/modern-design-system.css',
-  './assets/css/tailwind.dist.css',
-  './assets/css/styles.css',
-  './assets/css/core/variables.css',
-  './assets/css/core/base.css',
-  './assets/css/core/responsive.css',
-  './assets/css/components/nav.css',
-  './assets/css/components/dropzone.css',
-  './assets/css/components/cards.css',
-  './assets/css/tabs/tab-remove.css',
-  './assets/css/tabs/tab-slides.css',
-  './assets/css/tabs/tab-invert.css',
-  './assets/css/tabs/tab-compress.css',
-  './assets/css/tabs/tab-images.css',
-  './assets/css/tabs/tab-pdftoimages.css',
   './assets/js/app.js',
   './assets/js/worker.js',
   './assets/js/core/engine-loader.js',
@@ -30,12 +15,10 @@ const ASSETS_TO_CACHE = [
   './assets/js/core/utils.js',
   './assets/js/core/validators.js',
   './assets/js/core/zip-builder.js',
-  './assets/js/core/command-palette.js',
   './assets/js/core/pipeline-progress.js',
   './assets/js/core/tactile-feedback.js',
   './assets/js/core/lightbox.js',
   './assets/js/core/confetti.js',
-  './assets/js/core/spotlight.js',
   './assets/js/core/pwa.js',
   './assets/js/core/counter.js',
   './assets/js/tabs/tab-home.js',
@@ -56,11 +39,18 @@ const ASSETS_TO_CACHE = [
   './assets/og-preview.png'
 ];
 
+function stripQueryForSameOrigin(requestUrl) {
+  const url = new URL(requestUrl);
+  if (url.origin === self.location.origin) {
+    url.search = '';
+  }
+  return url.toString();
+}
+
 // Install: Pre-cache all core production assets
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(async (cache) => {
-      // Use Promise.allSettled to ensure that individual non-fatal failures don't abort install
       await Promise.allSettled(
         ASSETS_TO_CACHE.map((url) =>
           cache.add(url).catch((err) => {
@@ -106,6 +96,22 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Keep version.json fresh via Network-First (with offline cache fallback)
+  if (url.origin === self.location.origin && url.pathname.endsWith('/version.json')) {
+    event.respondWith(
+      fetch(event.request)
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const clone = networkResponse.clone();
+            event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put('./version.json', clone)));
+          }
+          return networkResponse;
+        })
+        .catch(async () => (await caches.match('./version.json')) || new Response('{}', { status: 503, headers: { 'Content-Type': 'application/json' } }))
+    );
+    return;
+  }
+
   // Immutable vendor scripts (Cache-First without unnecessary background network roundtrips)
   const isVendorImmutable = url.pathname.includes('/assets/vendor/') ||
     url.pathname.endsWith('pdf-lib.min.js') ||
@@ -113,51 +119,48 @@ self.addEventListener('fetch', (event) => {
     url.pathname.endsWith('pdf.worker.min.js') ||
     url.pathname.endsWith('sortable.min.js');
 
+  const cacheKey = url.origin === self.location.origin ? stripQueryForSameOrigin(event.request.url) : event.request;
+
   event.respondWith(
-    caches.match(event.request, { ignoreSearch: true }).then((cachedResponse) => {
+    caches.match(cacheKey, { ignoreSearch: true }).then((cachedResponse) => {
       if (cachedResponse) {
-        // Cache hit: For immutable vendor assets, return immediately (zero background traffic)
         if (isVendorImmutable) {
           return cachedResponse;
         }
 
-        // Stale-While-Revalidate for application scripts, styles & views
+        // Stale-While-Revalidate using normalized cache key to avoid ?v= duplicates
         event.waitUntil(
           fetch(event.request)
             .then((networkResponse) => {
               if (networkResponse && networkResponse.status === 200 && (networkResponse.type === 'basic' || networkResponse.type === 'cors')) {
                 const clone = networkResponse.clone();
-                caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+                return caches.open(CACHE_NAME).then((cache) => cache.put(cacheKey, clone));
               }
             })
-            .catch(() => {
-              // App is offline, cachedResponse is already successfully served
-            })
+            .catch(() => {})
         );
         return cachedResponse;
       }
 
-      // Cache miss: fetch from network with automatic cache storage
+      // Cache miss: fetch from network with normalized cache storage
       return fetch(event.request)
         .then((networkResponse) => {
           if (!networkResponse || networkResponse.status !== 200) {
             return networkResponse;
           }
           const clone = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, clone);
-          });
+          event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(cacheKey, clone)));
           return networkResponse;
         })
         .catch(async () => {
-          // If offline and request is page navigation, serve cached index.html or root
           if (event.request.mode === 'navigate') {
             const cachedIndex = await caches.match('./index.html');
             if (cachedIndex) return cachedIndex;
             const cachedRoot = await caches.match('./');
             if (cachedRoot) return cachedRoot;
-            return caches.match('index.html');
+            return (await caches.match('index.html')) || Response.error();
           }
+          return Response.error();
         });
     })
   );

@@ -98,47 +98,19 @@ def check_sw_precache() -> None:
 
 def check_css_bundle() -> None:
     print("[3/5] Checking assets/css/bundle.min.css freshness...")
-    sys.path.insert(0, os.path.join(REPO_ROOT, "scratch"))
+    scripts_dir = os.path.join(REPO_ROOT, "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
     import build_production_css as css_builder
 
-    material_symbols_css = """
-.material-symbols-outlined {
-  font-family: 'Material Symbols Outlined';
-  font-weight: normal;
-  font-style: normal;
-  font-size: 24px;
-  line-height: 1;
-  letter-spacing: normal;
-  text-transform: none;
-  display: inline-block;
-  white-space: nowrap;
-  word-wrap: normal;
-  direction: ltr;
-  -webkit-font-feature-settings: 'liga';
-  -webkit-font-smoothing: antialiased;
-  width: 1em;
-  height: 1em;
-  overflow: hidden;
-  vertical-align: middle;
-  font-display: swap;
-}
-"""
-    parts = [material_symbols_css]
-    for rel_path in css_builder.FILES:
-        abs_path = os.path.join(REPO_ROOT, rel_path)
-        if not os.path.exists(abs_path):
-            raise AssertionError(f"Missing CSS source file: {rel_path}")
-        with open(abs_path, "r", encoding="utf-8") as f:
-            parts.append(f.read())
-
-    expected = css_builder.minify_css("\n".join(parts))
+    _, expected = css_builder.compile_bundle()
     bundle_path = os.path.join(REPO_ROOT, "assets", "css", "bundle.min.css")
     with open(bundle_path, "r", encoding="utf-8") as f:
         actual = f.read()
 
     if expected != actual:
         raise AssertionError(
-            "assets/css/bundle.min.css is out of date. Run: python3 scratch/build_production_css.py"
+            "assets/css/bundle.min.css is out of date. Run: python3 scripts/build_production_css.py"
         )
     print(f"      OK: bundle.min.css matches compiled CSS ({len(actual)} bytes)")
 
@@ -221,6 +193,16 @@ def run_browser_tests() -> None:
         srv.server_close()
 
 
+def run_e2e_tests() -> None:
+    print("[6/6] Executing real Playwright E2E suite (index.html across all 8 PDF tools)...")
+    scripts_dir = os.path.join(REPO_ROOT, "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import e2e_verify
+
+    e2e_verify.run_e2e_suite()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run PDF Tools CI verification suite")
     parser.add_argument("--static-only", action="store_true", help="Skip browser test execution")
@@ -232,6 +214,7 @@ def main() -> int:
     check_js_syntax()
     if not args.static_only:
         run_browser_tests()
+        run_e2e_tests()
 
     print("\n[SUCCESS] All CI verification checks passed!")
     return 0

@@ -268,8 +268,16 @@ export function clearAllImages() {
     if (item.dataUrl) URL.revokeObjectURL(item.dataUrl);
   });
   imagesState.images = [];
+  if (imagesState.outputUrl) {
+    URL.revokeObjectURL(imagesState.outputUrl);
+    imagesState.outputUrl = null;
+  }
+  imagesState.outputBlob = null;
+  if (elements.imagesResultCard) elements.imagesResultCard.classList.add('hidden');
   renderImagesGrid();
 }
+
+let imagesProgressHideTimer = null;
 
 export async function executeImagesToPDF() {
   if (elements.executeImagesBtn && elements.executeImagesBtn.disabled) return;
@@ -278,6 +286,10 @@ export async function executeImagesToPDF() {
     return;
   }
 
+  if (imagesProgressHideTimer) {
+    clearTimeout(imagesProgressHideTimer);
+    imagesProgressHideTimer = null;
+  }
   imagesState.isCancelled = false;
   elements.executeImagesBtn.disabled = true;
   if (elements.imagesProgressContainer) elements.imagesProgressContainer.classList.remove('hidden');
@@ -496,9 +508,18 @@ export async function executeImagesToPDF() {
     offCanvas.height = 0;
     imagesState.isCancelled = false;
     if (elements.executeImagesBtn) elements.executeImagesBtn.disabled = false;
-    setTimeout(() => {
+    imagesProgressHideTimer = setTimeout(() => {
       if (elements.imagesProgressContainer) elements.imagesProgressContainer.classList.add('hidden');
+      imagesProgressHideTimer = null;
     }, 800);
+  }
+}
+
+export function releaseImagesMemory() {
+  if (imagesState.outputUrl && (!elements.imagesResultCard || elements.imagesResultCard.classList.contains('hidden'))) {
+    URL.revokeObjectURL(imagesState.outputUrl);
+    imagesState.outputUrl = null;
+    imagesState.outputBlob = null;
   }
 }
 
@@ -614,15 +635,21 @@ export function initImagesTab(switchTab, handleCompressFileSelected) {
   }
 
   const imagesPageSizeCards = document.querySelectorAll('#imagesPageSizeGrid .preset-choice-card');
-  imagesPageSizeCards.forEach((card) => {
-    card.addEventListener('click', () => {
-      const size = card.dataset.size;
+  const imagesPageSizeRadios = document.querySelectorAll('#imagesPageSizeGrid input[name="imagesPageSizeRadio"]');
+  imagesPageSizeRadios.forEach((radio) => {
+    radio.addEventListener('change', () => {
+      if (!radio.checked) return;
+      const card = radio.closest('.preset-choice-card');
+      const size = (card && (card.dataset.pageSize || card.dataset.size)) || radio.value;
       if (!size) return;
       imagesState.pageSize = size;
-      imagesPageSizeCards.forEach((c) => c.classList.remove('active'));
-      card.classList.add('active');
-      const radio = card.querySelector('input[type="radio"]');
-      if (radio) radio.checked = true;
+      imagesPageSizeCards.forEach((c) => {
+        const active = c === card;
+        c.classList.toggle('active', active);
+        c.classList.toggle('border-teal-500', active);
+        c.classList.toggle('border-slate-200/80', !active);
+        c.classList.toggle('dark:border-slate-800', !active);
+      });
     });
   });
 

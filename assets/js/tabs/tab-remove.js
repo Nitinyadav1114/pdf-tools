@@ -12,7 +12,8 @@ import {
   validatePageInput,
   isPasswordProtectedError,
   handleSharePdf,
-  trackToolUsage
+  trackToolUsage,
+  showToast
 } from '../core/utils.js';
 import { isValidPdfFile } from '../core/validators.js';
 import { ensureAllPdfEngines, ensurePdfLibLoaded, ensureSortableLoaded } from '../core/engine-loader.js';
@@ -21,6 +22,8 @@ import { getDeviceProfile, getPdfDocumentOptions, safeCleanupPdfPage, yieldToMai
 const MAX_CONCURRENT_THUMBNAILS = 3;
 export const MAX_ACTIVE_CANVASES = 18;
 let gridRenderToken = 0;
+let removeLoadToken = 0;
+let removeProgressHideTimer = null;
 
 export function getOptimalCanvasBudget() {
   return getDeviceProfile().canvasBudget;
@@ -89,8 +92,13 @@ export function releaseRemoveMemory() {
 export function restoreRemoveThumbnailsIfNeeded() {
   if (!removeState.arrayBuffer || removeState.totalPages <= 0) return;
   if (!removeState.pdfDoc && typeof window !== 'undefined' && window.pdfjsLib) {
+    const token = removeLoadToken;
     pdfjsLib.getDocument(getPdfDocumentOptions(new Uint8Array(removeState.arrayBuffer.slice(0)))).promise
       .then((doc) => {
+        if (token !== removeLoadToken || !removeState.arrayBuffer) {
+          doc.destroy().catch(() => {});
+          return;
+        }
         removeState.pdfDoc = doc;
         // Re-use existing grid cards and custom DOM order if already built!
         if (elements.pagesGrid && elements.pagesGrid.children.length === removeState.totalPages) {
@@ -115,6 +123,7 @@ export async function handleRemoveFileSelected(file) {
     return;
   }
 
+  const token = ++removeLoadToken;
   if (removeState.pdfDoc) {
     removeState.pdfDoc.destroy().catch(() => {});
     removeState.pdfDoc = null;
@@ -135,13 +144,17 @@ export async function handleRemoveFileSelected(file) {
   if (elements.removeWorkspace) elements.removeWorkspace.classList.remove('hidden');
 
   try {
-    removeState.arrayBuffer = await file.arrayBuffer();
+    const buf = await file.arrayBuffer();
+    if (token !== removeLoadToken) return;
+    removeState.arrayBuffer = buf;
 
     await ensureAllPdfEngines().catch(() => {});
+    if (token !== removeLoadToken) return;
     if (!window.PDFLib) {
       throw new Error('PDF-Lib engine could not be loaded.');
     }
     const srcDoc = await PDFLib.PDFDocument.load(removeState.arrayBuffer, { ignoreEncryption: true });
+    if (token !== removeLoadToken) return;
     removeState.totalPages = srcDoc.getPageCount();
 
     if (removeState.totalPages === 0) {
@@ -158,6 +171,10 @@ export async function handleRemoveFileSelected(file) {
     if (window.pdfjsLib) {
       pdfjsLib.getDocument(getPdfDocumentOptions(new Uint8Array(removeState.arrayBuffer.slice(0)))).promise
         .then((doc) => {
+          if (token !== removeLoadToken) {
+            doc.destroy().catch(() => {});
+            return;
+          }
           removeState.pdfDoc = doc;
           processThumbnailQueue();
         })
@@ -177,6 +194,7 @@ export async function handleRemoveFileSelected(file) {
 
 export function resetRemoveWorkspace() {
   gridRenderToken++;
+  removeLoadToken++;
   if (removeState.observer) {
     removeState.observer.disconnect();
     removeState.observer = null;
@@ -710,6 +728,10 @@ export async function executeRemovePages() {
     return;
   }
 
+  if (removeProgressHideTimer) {
+    clearTimeout(removeProgressHideTimer);
+    removeProgressHideTimer = null;
+  }
   elements.executeRemoveBtn.disabled = true;
   removeState.isCancelled = false;
   if (elements.removeProgressContainer) elements.removeProgressContainer.classList.remove('hidden');
@@ -787,8 +809,9 @@ export async function executeRemovePages() {
   } finally {
     removeState.isCancelled = false;
     if (elements.executeRemoveBtn) elements.executeRemoveBtn.disabled = false;
-    setTimeout(() => {
+    removeProgressHideTimer = setTimeout(() => {
       if (elements.removeProgressContainer) elements.removeProgressContainer.classList.add('hidden');
+      removeProgressHideTimer = null;
     }, 800);
   }
 }
