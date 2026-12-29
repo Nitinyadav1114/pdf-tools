@@ -175,6 +175,14 @@ def wait_for_visible(page, selector, timeout=20000):
     )
 
 
+def open_tab(page, btn_sel, panel_sel):
+    page.click(btn_sel)
+    page.wait_for_function(
+        "(sel) => document.querySelector(sel)?.dataset?.tabReady === 'true'",
+        arg=panel_sel,
+    )
+
+
 def run_e2e_suite(base_url: str | None = None) -> None:
     from playwright.sync_api import sync_playwright
 
@@ -273,7 +281,7 @@ def run_e2e_suite(base_url: str | None = None) -> None:
             page.set_input_files("#homeFileInput", paths["pdf4"])
             wait_for_visible(page, "#homeUniversalModal")
             page.click("#homeActionSplit")
-            page.wait_for_function("() => document.getElementById('tabSplitBtn').getAttribute('aria-selected') === 'true'")
+            page.wait_for_function("() => document.getElementById('splitTabView')?.dataset?.tabReady === 'true'")
             page.wait_for_function("() => (document.getElementById('splitPageCountBadge')?.textContent || '').trim() === '4 pages'")
 
             # 1. Split PDF (extract single PDF, extract ZIP, fixed, custom)
@@ -312,7 +320,7 @@ def run_e2e_suite(base_url: str | None = None) -> None:
             assert zip_custom[:4] == b"PK\x03\x04"
 
             # 2. Invert Colors (custom empty warning + 3 modes)
-            page.click("#tabInvertBtn")
+            open_tab(page, "#tabInvertBtn", "#invertTabView")
             page.set_input_files("#invertFileInput", paths["dark2"])
             wait_for_visible(page, "#invertWorkspace")
             page.locator("#invertWorkspace details.advanced-settings-details > summary").first.click()
@@ -338,7 +346,7 @@ def run_e2e_suite(base_url: str | None = None) -> None:
                 assert inv_pdf["pageCount"] == 2, f"Invert mode {mode} expected 2 pages"
 
             # 3. Image to PDF (a4, letter, fit + rotate all + clear all)
-            page.click("#tabImagesBtn")
+            open_tab(page, "#tabImagesBtn", "#imagesTabView")
             page.set_input_files("#imagesFileInput", [paths["png_wide"], paths["png_tall"]])
             wait_for_visible(page, "#imagesManageSection")
             page.click("#imagesRotateAllBtn")
@@ -375,7 +383,7 @@ def run_e2e_suite(base_url: str | None = None) -> None:
             page.wait_for_function("() => document.getElementById('imagesManageSection').classList.contains('hidden')")
 
             # 4. Merge PDFs (merge 2 PDFs + clearAll)
-            page.click("#tabMergeBtn")
+            open_tab(page, "#tabMergeBtn", "#mergeTabView")
             page.set_input_files("#fileInput", [paths["dark2"], paths["pdf4"]])
             page.wait_for_function("() => document.querySelectorAll('#fileList .file-card').length === 2")
             page.click("#mergeBtn")
@@ -386,7 +394,7 @@ def run_e2e_suite(base_url: str | None = None) -> None:
             page.wait_for_function("() => document.querySelectorAll('#fileList .file-card').length === 0")
 
             # 5. Remove Pages (select odd + rotate all CW -> verify 2 pages kept & rotation preserved)
-            page.click("#tabRemoveBtn")
+            open_tab(page, "#tabRemoveBtn", "#removeTabView")
             page.set_input_files("#removeFileInput", paths["pdf4"])
             page.wait_for_function("() => document.querySelectorAll('#pagesGrid .page-card').length === 4")
             page.click("#btnSelectOdd")
@@ -397,7 +405,7 @@ def run_e2e_suite(base_url: str | None = None) -> None:
             assert rem_pdf["pageCount"] == 2, f"Expected 2 kept pages after removing odd pages, got {rem_pdf}"
 
             # 6. Slides to A4 (2, 4, 6-grid + rotated slide check)
-            page.click("#tabSlidesBtn")
+            open_tab(page, "#tabSlidesBtn", "#slidesTabView")
             page.set_input_files("#slidesFileInput", paths["slides6"])
             wait_for_visible(page, "#slidesWorkspace")
             for opt_val, count in (("2-centered", "2"), ("4-grid", "4"), ("6-grid", "6")):
@@ -410,7 +418,7 @@ def run_e2e_suite(base_url: str | None = None) -> None:
             assert slides_pdf["pageCount"] == 1, f"6 slides with 6-per-page should output 1 A4 sheet, got {slides_pdf}"
 
             # 7. Compress PDF (lossless + recommended negative-savings safeguard)
-            page.click("#tabCompressBtn")
+            open_tab(page, "#tabCompressBtn", "#compressTabView")
             page.set_input_files("#compressFileInput", paths["tiny1"])
             wait_for_visible(page, "#compressWorkspaceSection")
             page.locator('label:has(input[name="compressPreset"][value="lossless"])').click()
@@ -431,7 +439,7 @@ def run_e2e_suite(base_url: str | None = None) -> None:
             assert comp_rec["pageCount"] == 1
 
             # 8. PDF to Images (JPG + PNG re-run + ZIP)
-            page.click("#tabPdfToImagesBtn")
+            open_tab(page, "#tabPdfToImagesBtn", "#pdfToImagesTabView")
             page.set_input_files("#pdfToImagesFileInput", paths["dark2"])
             wait_for_visible(page, "#pdfToImagesWorkspace")
             page.click("#pdfToImagesExecuteBtn")

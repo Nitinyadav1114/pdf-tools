@@ -170,6 +170,10 @@ export async function ensureTabLoaded(tabName) {
 
     if (hasDom) {
       ensurePipelineProgress(tabName);
+      const panelEl = document.getElementById(
+        tabName === 'pdftoimages' ? 'pdfToImagesTabView' : `${tabName}TabView`
+      );
+      if (panelEl) panelEl.dataset.tabReady = 'true';
     }
     return mod;
   })();
@@ -454,7 +458,7 @@ export function switchTab(tab) {
     };
     const meta = toolMeta[tab] || { title: 'All Tools', icon: 'grid' };
     mobileNavTitle.textContent = meta.title;
-    mobileNavIcon.innerHTML = `<svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true"><use href="#lucide-${meta.icon}"></use></svg>`;
+    mobileNavIcon.innerHTML = `<svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-${meta.icon}"></use></svg>`;
   }
 
   if (prevTab !== undefined && prevTab !== tab && typeof window !== 'undefined' && window.history && window.history.replaceState) {
