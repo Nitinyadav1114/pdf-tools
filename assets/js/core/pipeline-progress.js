@@ -1,3 +1,5 @@
+import { escapeHtml } from './utils.js';
+
 /**
  * PDF Tools - Step-by-Step Pipeline Progress Indicator
  * Enhances progress bars with modern multi-stage milestone steppers,
@@ -199,18 +201,6 @@ export function updatePipelineProgress(toolKey, percent, statusText = '', subTex
   if (container) {
     updateStepperState(container, cfg, clamped, subText);
   }
-
-  if (clamped >= 100) {
-    if (typeof window.playAudioCue === 'function') {
-      window.playAudioCue('success');
-    }
-    if (typeof window.triggerHaptic === 'function') {
-      window.triggerHaptic('success');
-    }
-    if (typeof window.triggerSuccessBurst === 'function') {
-      window.triggerSuccessBurst({ origin: container });
-    }
-  }
 }
 
 function updateStepperState(container, cfg, percent, customSubtext = '') {
@@ -268,6 +258,19 @@ function updateStepperState(container, cfg, percent, customSubtext = '') {
       }
     }
   }
+
+  if (percent >= 100) {
+    if (!container._celebratedRun && !container.classList.contains('hidden')) {
+      container._celebratedRun = true;
+      if (typeof window.playAudioCue === 'function') window.playAudioCue('success');
+      if (typeof window.triggerHaptic === 'function') window.triggerHaptic('success');
+      if (typeof window.triggerSuccessBurst === 'function') {
+        window.triggerSuccessBurst({ origin: container });
+      }
+    }
+  } else {
+    container._celebratedRun = false;
+  }
 }
 
 export function resetPipelineProgress(toolKey) {
@@ -277,18 +280,10 @@ export function resetPipelineProgress(toolKey) {
   const container = document.getElementById(cfg.containerId);
   if (!container) return;
 
+  container._celebratedRun = false;
   updateStepperState(container, cfg, 0, 'Stage 1 of 3 • Initializing...');
   const bar = document.getElementById(cfg.barId);
   const percentEl = document.getElementById(cfg.percentId);
   if (bar) bar.style.width = '0%';
   if (percentEl) percentEl.textContent = '0%';
-}
-
-function escapeHtml(str) {
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 }

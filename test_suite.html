@@ -19,6 +19,7 @@
 
   <script type="module">
     import './assets/js/app.js';
+    import { parsePageInput, validatePageInput } from './assets/js/core/utils.js';
 
     async function runTests() {
       const results = [];
@@ -51,37 +52,20 @@
         const timeAsc = [...sampleFiles].sort((a, b) => a.lastModified - b.lastModified);
         assert(timeAsc[0].name === 'a.pdf' && timeAsc[2].name === 'c.pdf', 'Sort by timestamp (Oldest first) works correctly');
 
-        // Test 3: Page Input Parser logic (e.g. 1, 2, 7, 8 or ranges 3-5)
-        function parsePageInput(inputStr, totalPages) {
-          const set = new Set();
-          if (!inputStr || !inputStr.trim()) return set;
-          const parts = inputStr.split(/[\s,]+/);
-          for (const part of parts) {
-            if (!part) continue;
-            if (part.includes('-')) {
-              const [startStr, endStr] = part.split('-');
-              const start = parseInt(startStr, 10);
-              const end = parseInt(endStr, 10);
-              if (!isNaN(start) && !isNaN(end)) {
-                const min = Math.max(1, Math.min(start, end));
-                const max = Math.min(totalPages, Math.max(start, end));
-                for (let p = min; p <= max; p++) set.add(p);
-              }
-            } else {
-              const p = parseInt(part, 10);
-              if (!isNaN(p) && p >= 1 && p <= totalPages) {
-                set.add(p);
-              }
-            }
-          }
-          return set;
-        }
-
+        // Test 3: Real Page Input Parser & Validator (including 'all' keyword)
         const parsed1 = parsePageInput('1, 2, 7, 8', 10);
         assert(parsed1.size === 4 && parsed1.has(1) && parsed1.has(2) && parsed1.has(7) && parsed1.has(8), 'Parse comma-separated pages (1, 2, 7, 8) works');
 
         const parsed2 = parsePageInput('1-3, 5, 8-10', 10);
         assert(parsed2.size === 7 && parsed2.has(2) && parsed2.has(5) && parsed2.has(9), 'Parse range pages (1-3, 5, 8-10) works');
+
+        const parsedAll = parsePageInput('ALL', 6);
+        assert(parsedAll.size === 6 && parsedAll.has(1) && parsedAll.has(6), 'ParsePageInput supports case-insensitive "all" keyword');
+
+        const validCheckAll = validatePageInput('all', 6);
+        assert(Array.isArray(validCheckAll.outOfBounds) && validCheckAll.outOfBounds.length === 0, 'validatePageInput accepts "all" keyword cleanly');
+        const invalidCheck = validatePageInput('1, 99', 6);
+        assert(invalidCheck.outOfBounds.includes(99), 'validatePageInput flags out-of-range pages accurately');
 
         // Test 4: PDF Page Removal Engine via PDFLib
         // Create a 10-page sample PDF
@@ -704,9 +688,33 @@
             './',
             './index.html',
             './manifest.json',
-            './assets/css/styles.css',
+            './version.json',
+            './assets/css/bundle.min.css',
             './assets/js/app.js',
             './assets/js/worker.js',
+            './assets/js/core/engine-loader.js',
+            './assets/js/core/device-profile.js',
+            './assets/js/core/worker-pool.js',
+            './assets/js/core/state.js',
+            './assets/js/core/dom.js',
+            './assets/js/core/utils.js',
+            './assets/js/core/validators.js',
+            './assets/js/core/zip-builder.js',
+            './assets/js/core/pipeline-progress.js',
+            './assets/js/core/tactile-feedback.js',
+            './assets/js/core/lightbox.js',
+            './assets/js/core/confetti.js',
+            './assets/js/core/pwa.js',
+            './assets/js/core/counter.js',
+            './assets/js/tabs/tab-home.js',
+            './assets/js/tabs/tab-merge.js',
+            './assets/js/tabs/tab-remove.js',
+            './assets/js/tabs/tab-slides.js',
+            './assets/js/tabs/tab-invert.js',
+            './assets/js/tabs/tab-compress.js',
+            './assets/js/tabs/tab-images.js',
+            './assets/js/tabs/tab-pdftoimages.js',
+            './assets/js/tabs/tab-split.js',
             './assets/vendor/pdf-lib.min.js',
             './assets/vendor/pdf.min.js',
             './assets/vendor/pdf.worker.min.js',
@@ -716,7 +724,8 @@
             './assets/og-preview.png'
           ];
 
-          assert(EXPECTED_CORE_ASSETS.length === 13, 'Pre-caching asset list contains exact 13 core files');
+          assert(EXPECTED_CORE_ASSETS.length === 37, 'Pre-caching asset list contains exact 37 core files');
+          assert(EXPECTED_CORE_ASSETS.includes('./assets/css/bundle.min.css'), 'Production CSS bundle included in PWA precache list');
           assert(EXPECTED_CORE_ASSETS.includes('./assets/js/worker.js'), 'Dedicated Web Worker included in PWA precache list');
           assert(EXPECTED_CORE_ASSETS.includes('./assets/vendor/pdf.worker.min.js'), 'PDF.js worker included in PWA precache list');
 
@@ -746,12 +755,12 @@
           }
 
           const mockCacheStore = {
-            './assets/css/styles.css': '/* cached css */',
+            './assets/css/bundle.min.css': '/* cached css */',
             './assets/js/app.js': '// cached js',
             './index.html': '<!DOCTYPE html><html>Cached Index</html>'
           };
 
-          const hitResult = await simulateServiceWorkerFetch(mockCacheStore, { url: './assets/css/styles.css', mode: 'cors' }, true);
+          const hitResult = await simulateServiceWorkerFetch(mockCacheStore, { url: './assets/css/bundle.min.css', mode: 'cors' }, true);
           assert(hitResult.source === 'cache', 'Cache-first strategy hits cache immediately for cached assets (offline ready)');
 
           const missResult = await simulateServiceWorkerFetch(mockCacheStore, { url: './new-file.json', mode: 'cors' }, true);
@@ -1386,7 +1395,7 @@
           assert(swContent.includes('pdf-tools-' + versionData.version), 'Service Worker cache version matches version.json (' + versionData.version + ')');
           assert(swContent.includes('./version.json'), 'Service Worker precaches version.json');
           assert(swContent.includes('bundle.min.css'), 'Compiled production CSS bundle is precached');
-          assert(swContent.includes('spotlight.js'), 'Modern SaaS spotlight tracking script is precached in Service Worker');
+          assert(!swContent.includes('spotlight.js') && !swContent.includes('command-palette.js'), 'Deleted legacy spotlight and command-palette scripts are removed from SW');
           assert(swContent.includes('pdf-lib.min.js') && swContent.includes('pdf.min.js'), 'Heavy client-side PDF engines are precached for 100% offline usage');
           assert(swContent.includes('event.waitUntil'), 'Background revalidation is guaranteed via event.waitUntil');
 
@@ -1409,7 +1418,7 @@
           const cssContent = await cssResponse.text();
           assert(cssContent.includes('.dropzone.drag-active'), 'Compiled CSS bundle includes high-impact .drag-active styling');
           assert(cssContent.includes('dropzone-success-pulse-badge'), 'Compiled CSS bundle includes multi-file drop badge styles');
-          assert(cssContent.includes('iconBobSpring'), 'Compiled CSS bundle includes spring icon physics and bobbing animations');
+          assert(cssContent.includes('.home-tool-card') && cssContent.includes('.home-hero'), 'Compiled CSS bundle includes decoupled home.css layout rules');
 
           // UI & Interactive Polish Feature 2: Mobile UX & Touch Targets (44px+)
           assert(typeof window.openMobileDrawer === 'function', 'openMobileDrawer controller is exported on window');
@@ -1679,74 +1688,17 @@
           assert(indexHtml.includes('hreflang="x-default"'), 'Alternate hreflang x-default link is configured');
           assert(typeof window.initConnectivityMonitor === 'function', 'initConnectivityMonitor controller is exported on window');
 
-          // Modern SaaS Spotlight Cards, Cursor Tracking & Fluid Shimmer Animations (v47)
-          // 1. Cursor Spotlight Tracking Controller Verification
-          assert(typeof window.initSpotlightTracking === 'function', 'initSpotlightTracking controller is exported on window');
-          assert(typeof window.updateSpotlight === 'function', 'updateSpotlight helper is exported on window');
-          assert(typeof window.bindSpotlightCard === 'function', 'bindSpotlightCard helper is exported on window');
-          assert(typeof window.isTouchOrCoarsePointer === 'function', 'isTouchOrCoarsePointer helper is exported on window');
-          assert(typeof window.isTouchOrCoarsePointer() === 'boolean', 'isTouchOrCoarsePointer safely queries input hardware capability');
+          // Strict CSP, 100% Offline Lucide SVG Sprite & Clean Decoupling Audit
+          assert(indexHtml.includes("script-src 'self' https://static.cloudflareinsights.com;"), 'index.html enforces strict script-src CSP without unsafe-inline');
+          assert(!indexHtml.includes('material-symbols-outlined'), 'index.html has zero external Material Symbols spans remaining');
+          assert(!indexHtml.includes('onclick=') && !indexHtml.includes('onload='), 'index.html contains zero inline onclick or onload handlers');
+          assert(!indexHtml.includes('commandPaletteModal') && !indexHtml.includes('dropzone-ambient-orb'), 'index.html removes dead commandPaletteModal and dropzone-ambient-orb markup');
+          assert(indexHtml.includes('id="lucide-analytics"') && indexHtml.includes('id="lucide-warning"') && indexHtml.includes('id="lucide-palette"'), 'index.html #lucideSprite bundles complete offline SVG symbols');
 
-          // Initialize spotlight tracking explicitly with force=true to ensure active tracking in test harness
-          const spotlightActive = window.initSpotlightTracking({ force: true });
-          assert(spotlightActive === true, 'initSpotlightTracking initializes and returns true');
-
-          // 2. DOM Spotlight Element Coordinate Updates
-          const testSpotlightCard = document.createElement('div');
-          testSpotlightCard.className = 'home-tool-card saas-spotlight-card';
-          testSpotlightCard.style.position = 'fixed';
-          testSpotlightCard.style.top = '100px';
-          testSpotlightCard.style.left = '100px';
-          testSpotlightCard.style.width = '200px';
-          testSpotlightCard.style.height = '150px';
-          document.body.appendChild(testSpotlightCard);
-
-          window.bindSpotlightCard(testSpotlightCard);
-          assert(testSpotlightCard._spotlightBound === true, 'bindSpotlightCard attaches bound flag to target card');
-
-          // Trigger coordinate calculation
-          window.updateSpotlight(testSpotlightCard, 160, 140);
-          await new Promise(resolve => requestAnimationFrame(resolve));
-          assert(testSpotlightCard.style.getPropertyValue('--mouse-x') === '60px', 'updateSpotlight computes and sets relative --mouse-x coordinate (160 - 100 = 60px)');
-          assert(testSpotlightCard.style.getPropertyValue('--mouse-y') === '40px', 'updateSpotlight computes and sets relative --mouse-y coordinate (140 - 100 = 40px)');
-
-          // Verify touch events are safely skipped (no updates)
-          try {
-            const touchEvt = new PointerEvent('pointermove', {
-              bubbles: true,
-              cancelable: true,
-              clientX: 250,
-              clientY: 220,
-              pointerType: 'touch'
-            });
-            testSpotlightCard.dispatchEvent(touchEvt);
-            await new Promise(resolve => setTimeout(resolve, 30));
-            // Should still have previous coordinates (60px, 40px)
-            assert(testSpotlightCard.style.getPropertyValue('--mouse-x') === '60px', 'Touch pointermove events are ignored to prevent mobile stutter');
-          } catch (e) {
-            assert(true, 'PointerEvent dispatch test fallback');
-          }
-
-          testSpotlightCard.remove();
-
-          // 3. Dropzone & Result Card Spotlight Support
-          const testDzSpotlight = document.createElement('div');
-          testDzSpotlight.className = 'dropzone saas-spotlight-card';
-          document.body.appendChild(testDzSpotlight);
-          assert(testDzSpotlight.classList.contains('saas-spotlight-card'), 'Dropzone supports .saas-spotlight-card class decoration');
-          testDzSpotlight.remove();
-
-          const testResultSpotlight = document.createElement('div');
-          testResultSpotlight.className = 'result-card saas-spotlight-card';
-          document.body.appendChild(testResultSpotlight);
-          assert(testResultSpotlight.classList.contains('saas-spotlight-card'), 'Result card supports .saas-spotlight-card class decoration');
-          testResultSpotlight.remove();
-
-          // 4. Compiled CSS Bundle Rules for Clean Flat Elevation & Collapsible/Safety UI
-          assert(cssContent.includes('.saas-spotlight-card'), 'Compiled bundle includes .saas-spotlight-card base styling');
+          // Compiled CSS Bundle Rules for Clean Flat Elevation & Collapsible/Safety UI
           assert(cssContent.includes('.home-collapsible'), 'Compiled bundle includes .home-collapsible styles for streamlined mobile boot');
           assert(cssContent.includes('.mobile-safety-dialog'), 'Compiled bundle includes .mobile-safety-dialog guardrail modal styles');
-          assert(cssContent.includes('font-display:swap'), 'Compiled bundle uses font-display:swap to eliminate Material Symbols FOIT');
+          assert(!cssContent.includes('material-symbols-outlined'), 'Compiled bundle removes legacy Material Symbols font rules');
           assert(cssContent.includes('background:#fff') || cssContent.includes('background: #fff'), 'Compiled bundle uses clean flat solid card backgrounds');
 
           // 5. Fast Boot DOM Structure, Lazy Tabs & Functional Fixes
@@ -1781,9 +1733,9 @@
           assert(testCtaBtn.classList.contains('btn-cta'), 'CTA button instantiated successfully');
           testCtaBtn.remove();
 
-          // 6. Service Worker CalVer & Spotlight Pre-cache Verification
+          // 6. Service Worker CalVer & Lean Pre-cache Verification
           assert(swContent.includes('pdf-tools-' + versionData.version), 'Service Worker cache matches CalVer version ' + versionData.version);
-          assert(swContent.includes('./assets/js/core/spotlight.js'), 'Service Worker precaches spotlight.js module');
+          assert(!swContent.includes('spotlight.js') && !swContent.includes('command-palette.js') && !swContent.includes('styles.css'), 'Service Worker does not precache deleted modules or unbundled stylesheets');
           assert(swContent.includes('./assets/js/core/device-profile.js'), 'Service Worker precaches device-profile.js module');
           assert(typeof window.initVersionBadge === 'function', 'initVersionBadge helper is exported on window');
 
@@ -1803,12 +1755,13 @@
           assert(lazyStats.poolSize >= 1 && lazyStats.liveWorkers === 0, 'Lazy WorkerPool telemetry reports configured poolSize with 0 live workers');
           lazyPool.terminate();
 
-          // Zero-copy ZIP archive verification
+          // Zero-copy ZIP archive & UTF-8 filename flag verification
           const zipPayload = new Uint8Array([72, 101, 108, 108, 111]); // "Hello"
-          const zeroCopyZip = window.createZipArchive([{ name: 'hello.txt', data: zipPayload }]);
+          const zeroCopyZip = window.createZipArchive([{ name: 'héllo.txt', data: zipPayload }]);
           assert(zeroCopyZip instanceof Blob && zeroCopyZip.type === 'application/zip', 'createZipArchive returns valid application/zip Blob');
-          const zipHeaderBytes = new Uint8Array(await zeroCopyZip.slice(0, 4).arrayBuffer());
+          const zipHeaderBytes = new Uint8Array(await zeroCopyZip.slice(0, 8).arrayBuffer());
           assert(zipHeaderBytes[0] === 0x50 && zipHeaderBytes[1] === 0x4b && zipHeaderBytes[2] === 0x03 && zipHeaderBytes[3] === 0x04, 'Zero-copy ZIP starts with PKZIP local file header signature');
+          assert(zipHeaderBytes[6] === 0x00 && (zipHeaderBytes[7] & 0x08) === 0x08, 'Zero-copy ZIP sets bit 11 UTF-8 filename flag in local header');
 
           // Lightbox canvas zeroing on close
           const lbSrcCanvas = document.createElement('canvas');

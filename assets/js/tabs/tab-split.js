@@ -14,7 +14,8 @@ import {
   parsePageInput,
   isPasswordProtectedError,
   handleSharePdf,
-  trackToolUsage
+  trackToolUsage,
+  showToast
 } from '../core/utils.js';
 import { isValidPdfFile } from '../core/validators.js';
 import { createZipArchive } from '../core/zip-builder.js';
@@ -42,6 +43,10 @@ export function parseRangeGroups(inputStr, totalPages) {
     const parts = group.split(/[\s,]+/);
     for (const part of parts) {
       if (!part) continue;
+      if (part.toLowerCase() === 'all') {
+        for (let i = 1; i <= totalPages; i++) pageSet.add(i);
+        continue;
+      }
       if (part.includes('-')) {
         const [startStr, endStr] = part.split('-');
         let start = parseInt(startStr, 10);
@@ -93,6 +98,8 @@ export async function handleSplitFileSelected(file) {
   if (elements.splitProgressContainer) elements.splitProgressContainer.classList.add('hidden');
 
   if (elements.splitFileName) elements.splitFileName.textContent = file.name;
+  if (elements.splitPageCountBadge) elements.splitPageCountBadge.textContent = 'Reading pages...';
+  if (elements.splitFileSizeBadge) elements.splitFileSizeBadge.textContent = formatBytes(file.size);
   if (elements.splitFileSubtext) elements.splitFileSubtext.textContent = `Reading PDF • ${formatBytes(file.size)}...`;
 
   const baseName = file.name.replace(/\.pdf$/i, '');
@@ -117,8 +124,11 @@ export async function handleSplitFileSelected(file) {
       throw new Error('Document contains no pages or could not be read.');
     }
 
+    const pagesLabel = `${splitState.totalPages} ${splitState.totalPages === 1 ? 'page' : 'pages'}`;
+    if (elements.splitPageCountBadge) elements.splitPageCountBadge.textContent = pagesLabel;
+    if (elements.splitFileSizeBadge) elements.splitFileSizeBadge.textContent = formatBytes(file.size);
     if (elements.splitFileSubtext) {
-      elements.splitFileSubtext.textContent = `${splitState.totalPages} ${splitState.totalPages === 1 ? 'page' : 'pages'} total • ${formatBytes(file.size)}`;
+      elements.splitFileSubtext.textContent = `${pagesLabel} total • ${formatBytes(file.size)}`;
     }
 
     // Set intelligent default ranges
@@ -130,7 +140,7 @@ export async function handleSplitFileSelected(file) {
         const mid = Math.floor(splitState.totalPages / 2);
         elements.splitCustomRangesInput.value = `1-${mid}, ${mid + 1}-${splitState.totalPages}`;
       } else {
-        elements.splitCustomRangesInput.value = '1, 2';
+        elements.splitCustomRangesInput.value = splitState.totalPages > 1 ? `1-${splitState.totalPages}` : '1';
       }
     }
   } catch (err) {
@@ -263,7 +273,7 @@ export async function executeSplit(switchTab, handleCompressFileSelected) {
         if (splitDownloadBtn) {
           splitDownloadBtn.href = splitState.outputUrl;
           splitDownloadBtn.download = `${prefix}_pages.zip`;
-          splitDownloadBtn.innerHTML = `<span class="material-symbols-outlined text-[18px]">download_for_offline</span><span>Download ZIP (${formatBytes(zipBlob.size)})</span>`;
+          splitDownloadBtn.innerHTML = `<svg class="w-[18px] h-[18px] shrink-0" aria-hidden="true"><use href="#lucide-download"></use></svg><span>Download ZIP (${formatBytes(zipBlob.size)})</span>`;
         }
         if (splitPreviewBtn) splitPreviewBtn.classList.add('hidden'); // Cannot preview ZIP directly
         if (splitSendToCompressBtn) splitSendToCompressBtn.classList.add('hidden');
@@ -290,7 +300,7 @@ export async function executeSplit(switchTab, handleCompressFileSelected) {
         if (splitDownloadBtn) {
           splitDownloadBtn.href = splitState.outputUrl;
           splitDownloadBtn.download = `${prefix}.pdf`;
-          splitDownloadBtn.innerHTML = `<span class="material-symbols-outlined text-[18px]">download_for_offline</span><span>Download PDF (${formatBytes(pdfBlob.size)})</span>`;
+          splitDownloadBtn.innerHTML = `<svg class="w-[18px] h-[18px] shrink-0" aria-hidden="true"><use href="#lucide-download"></use></svg><span>Download PDF (${formatBytes(pdfBlob.size)})</span>`;
         }
         if (splitPreviewBtn) {
           splitPreviewBtn.classList.remove('hidden');
@@ -355,7 +365,7 @@ export async function executeSplit(switchTab, handleCompressFileSelected) {
       if (splitDownloadBtn) {
         splitDownloadBtn.href = splitState.outputUrl;
         splitDownloadBtn.download = `${prefix}_split_parts.zip`;
-        splitDownloadBtn.innerHTML = `<span class="material-symbols-outlined text-[18px]">download_for_offline</span><span>Download ZIP (${formatBytes(zipBlob.size)})</span>`;
+        splitDownloadBtn.innerHTML = `<svg class="w-[18px] h-[18px] shrink-0" aria-hidden="true"><use href="#lucide-download"></use></svg><span>Download ZIP (${formatBytes(zipBlob.size)})</span>`;
       }
       if (splitPreviewBtn) splitPreviewBtn.classList.add('hidden');
       if (splitSendToCompressBtn) splitSendToCompressBtn.classList.add('hidden');
@@ -406,7 +416,7 @@ export async function executeSplit(switchTab, handleCompressFileSelected) {
       if (splitDownloadBtn) {
         splitDownloadBtn.href = splitState.outputUrl;
         splitDownloadBtn.download = `${prefix}_custom_parts.zip`;
-        splitDownloadBtn.innerHTML = `<span class="material-symbols-outlined text-[18px]">download_for_offline</span><span>Download ZIP (${formatBytes(zipBlob.size)})</span>`;
+        splitDownloadBtn.innerHTML = `<svg class="w-[18px] h-[18px] shrink-0" aria-hidden="true"><use href="#lucide-download"></use></svg><span>Download ZIP (${formatBytes(zipBlob.size)})</span>`;
       }
       if (splitPreviewBtn) splitPreviewBtn.classList.add('hidden');
       if (splitSendToCompressBtn) splitSendToCompressBtn.classList.add('hidden');
@@ -501,10 +511,21 @@ export function initSplitTab(switchTab, handleCompressFileSelected) {
   }
 
   // Mode radio toggle
+  const splitModeCards = document.querySelectorAll('#splitWorkspace .preset-choice-card');
   function updateModeSections() {
     const isExtract = splitModeExtract ? splitModeExtract.checked : true;
     const isFixed = splitModeFixed ? splitModeFixed.checked : false;
     const isCustom = splitModeCustom ? splitModeCustom.checked : false;
+    const activeMode = isFixed ? 'fixed' : (isCustom ? 'custom' : 'extract');
+
+    splitModeCards.forEach((card) => {
+      const radio = card.querySelector('input[type="radio"]');
+      const isSelected = Boolean(radio && radio.value === activeMode);
+      card.classList.toggle('active', isSelected);
+      card.classList.toggle('border-orange-500', isSelected);
+      card.classList.toggle('border-slate-200/80', !isSelected);
+      card.classList.toggle('dark:border-slate-800', !isSelected);
+    });
 
     if (splitExtractSection) splitExtractSection.classList.toggle('hidden', !isExtract);
     if (splitFixedSection) splitFixedSection.classList.toggle('hidden', !isFixed);
@@ -512,8 +533,8 @@ export function initSplitTab(switchTab, handleCompressFileSelected) {
 
     if (executeSplitBtn) {
       executeSplitBtn.innerHTML = isExtract
-        ? `<span class="material-symbols-outlined text-[18px]">content_copy</span><span>Extract Pages</span>`
-        : `<span class="material-symbols-outlined text-[18px]">call_split</span><span>Split Document</span>`;
+        ? `<svg class="w-5 h-5 shrink-0" aria-hidden="true"><use href="#lucide-copy"></use></svg><span>Extract Pages</span><span class="shortcut-badge px-2 py-0.5 rounded-md bg-white/20 text-white text-[11px] ml-1 font-mono tracking-tight font-medium">⌘↵</span>`
+        : `<svg class="w-5 h-5 shrink-0" aria-hidden="true"><use href="#lucide-split"></use></svg><span>Split Document</span><span class="shortcut-badge px-2 py-0.5 rounded-md bg-white/20 text-white text-[11px] ml-1 font-mono tracking-tight font-medium">⌘↵</span>`;
     }
   }
 

@@ -33,23 +33,16 @@ import { isValidPdfFile, isValidImageFile } from './core/validators.js';
 import { createZipArchive } from './core/zip-builder.js';
 import { initPWAInstallBanner, checkOfflineReadiness, initConnectivityMonitor } from './core/pwa.js';
 import { initCounter, incrementProcessedCounter, getCounterStats } from './core/counter.js';
-import { initCommandPalette } from './core/command-palette.js';
 import { initPipelineProgress, updatePipelineProgress, resetPipelineProgress } from './core/pipeline-progress.js';
 import { initTactileFeedback, playAudioCue, triggerHaptic, toggleSound, isSoundEnabled, setSoundEnabled, showDropzoneSuccessBadge } from './core/tactile-feedback.js';
 import { initLightbox, openLightbox, closeLightbox, zoomBy, resetZoom, rotateCW } from './core/lightbox.js';
 import { initConfetti, triggerSuccessBurst, triggerGlowPulse } from './core/confetti.js';
-import { initSpotlightTracking } from './core/spotlight.js';
 import { getDeviceProfile } from './core/device-profile.js';
-export { initSpotlightTracking, getDeviceProfile };
+export { getDeviceProfile };
 
 import { ensurePdfLibLoaded, ensurePdfJsLoaded, ensureSortableLoaded, ensureAllPdfEngines, preloadEngineForTool, initEnginePreloader, injectPrefetchHint, prewarmPdfWorker, getEngineStatus } from './core/engine-loader.js';
 import { ensurePipelineProgress } from './core/pipeline-progress.js';
 import { initHomeTab } from './tabs/tab-home.js';
-
-// Configure PDF.js worker if already present
-if (typeof window !== 'undefined' && window.pdfjsLib) {
-  pdfjsLib.GlobalWorkerOptions.workerSrc = 'assets/vendor/pdf.worker.min.js';
-}
 
 const TAB_IMPORTERS = {
   merge: () => import('./tabs/tab-merge.js'),
@@ -255,7 +248,6 @@ if (typeof window !== 'undefined') {
   window.closeMobileDrawer = closeMobileDrawer;
   window.getActiveTabPrimaryButton = getActiveTabPrimaryButton;
   window.triggerActiveTabExecution = triggerActiveTabExecution;
-  window.initSpotlightTracking = initSpotlightTracking;
   window.initVersionBadge = initVersionBadge;
   window.getDeviceProfile = getDeviceProfile;
   window.releaseMemoryForTab = releaseMemoryForTab;
@@ -330,6 +322,10 @@ export function releaseMemoryForTab(tabName) {
     mod.releaseSlidesMemory();
   } else if (tabName === 'pdftoimages' && mod && typeof mod.releasePdfToImagesMemory === 'function') {
     mod.releasePdfToImagesMemory();
+  } else if (tabName === 'images' && mod && typeof mod.releaseImagesMemory === 'function') {
+    mod.releaseImagesMemory();
+  } else if (tabName === 'merge' && mod && typeof mod.releaseMergeMemory === 'function') {
+    mod.releaseMergeMemory();
   } else if (tabName === 'split' && splitState) {
     splitState.srcDoc = null;
   }
@@ -370,7 +366,10 @@ export function switchTab(tab) {
   window.currentTab = tab;
 
   [tabHomeBtn, tabMergeBtn, tabRemoveBtn, tabSlidesBtn, tabInvertBtn, tabCompressBtn, tabImagesBtn, tabPdfToImagesBtn, tabSplitBtn].forEach((btn) => {
-    if (btn) btn.classList.remove('active');
+    if (btn) {
+      btn.classList.remove('active');
+      btn.setAttribute('aria-selected', 'false');
+    }
   });
 
   [homeTabView, mergeTabView, removeTabView, slidesTabView, invertTabView, compressTabView, imagesTabView, pdfToImagesTabView, splitTabView].forEach((view) => {
@@ -384,47 +383,47 @@ export function switchTab(tab) {
 
   if (tab === 'home') {
     activeBtn = tabHomeBtn;
-    if (tabHomeBtn) tabHomeBtn.classList.add('active');
+    if (tabHomeBtn) { tabHomeBtn.classList.add('active'); tabHomeBtn.setAttribute('aria-selected', 'true'); }
     if (homeTabView) homeTabView.classList.remove('hidden');
     if (appMainSubtitle) appMainSubtitle.textContent = '100% In-Browser & Private PDF Tools • Zero Server Uploads';
   } else if (tab === 'merge') {
     activeBtn = tabMergeBtn;
-    if (tabMergeBtn) tabMergeBtn.classList.add('active');
+    if (tabMergeBtn) { tabMergeBtn.classList.add('active'); tabMergeBtn.setAttribute('aria-selected', 'true'); }
     if (mergeTabView) mergeTabView.classList.remove('hidden');
     if (appMainSubtitle) appMainSubtitle.textContent = 'Sort by timestamp or drag & drop to reorder';
   } else if (tab === 'remove') {
     activeBtn = tabRemoveBtn;
-    if (tabRemoveBtn) tabRemoveBtn.classList.add('active');
+    if (tabRemoveBtn) { tabRemoveBtn.classList.add('active'); tabRemoveBtn.setAttribute('aria-selected', 'true'); }
     if (removeTabView) removeTabView.classList.remove('hidden');
     if (appMainSubtitle) appMainSubtitle.textContent = 'Select, rotate, and organize pages with live visual preview';
   } else if (tab === 'slides') {
     activeBtn = tabSlidesBtn;
-    if (tabSlidesBtn) tabSlidesBtn.classList.add('active');
+    if (tabSlidesBtn) { tabSlidesBtn.classList.add('active'); tabSlidesBtn.setAttribute('aria-selected', 'true'); }
     if (slidesTabView) slidesTabView.classList.remove('hidden');
     if (appMainSubtitle) appMainSubtitle.textContent = 'Fit 3 presentation slides per A4 page for printing & notes';
   } else if (tab === 'invert') {
     activeBtn = tabInvertBtn;
-    if (tabInvertBtn) tabInvertBtn.classList.add('active');
+    if (tabInvertBtn) { tabInvertBtn.classList.add('active'); tabInvertBtn.setAttribute('aria-selected', 'true'); }
     if (invertTabView) invertTabView.classList.remove('hidden');
     if (appMainSubtitle) appMainSubtitle.textContent = 'Invert dark PDF pages to clean white paper for hardcopy printing';
   } else if (tab === 'compress') {
     activeBtn = tabCompressBtn;
-    if (tabCompressBtn) tabCompressBtn.classList.add('active');
+    if (tabCompressBtn) { tabCompressBtn.classList.add('active'); tabCompressBtn.setAttribute('aria-selected', 'true'); }
     if (compressTabView) compressTabView.classList.remove('hidden');
     if (appMainSubtitle) appMainSubtitle.textContent = 'Compress and shrink large PDF files with zero or visually-lossless quality';
   } else if (tab === 'images') {
     activeBtn = tabImagesBtn;
-    if (tabImagesBtn) tabImagesBtn.classList.add('active');
+    if (tabImagesBtn) { tabImagesBtn.classList.add('active'); tabImagesBtn.setAttribute('aria-selected', 'true'); }
     if (imagesTabView) imagesTabView.classList.remove('hidden');
     if (appMainSubtitle) appMainSubtitle.textContent = 'Convert JPG, PNG, and WebP images into a single clean PDF document';
   } else if (tab === 'pdftoimages') {
     activeBtn = tabPdfToImagesBtn;
-    if (tabPdfToImagesBtn) tabPdfToImagesBtn.classList.add('active');
+    if (tabPdfToImagesBtn) { tabPdfToImagesBtn.classList.add('active'); tabPdfToImagesBtn.setAttribute('aria-selected', 'true'); }
     if (pdfToImagesTabView) pdfToImagesTabView.classList.remove('hidden');
     if (appMainSubtitle) appMainSubtitle.textContent = 'Convert PDF pages into high-resolution JPG or PNG images & download as ZIP';
   } else if (tab === 'split') {
     activeBtn = tabSplitBtn;
-    if (tabSplitBtn) tabSplitBtn.classList.add('active');
+    if (tabSplitBtn) { tabSplitBtn.classList.add('active'); tabSplitBtn.setAttribute('aria-selected', 'true'); }
     if (splitTabView) splitTabView.classList.remove('hidden');
     if (appMainSubtitle) appMainSubtitle.textContent = 'Extract specific page ranges or split into multiple separate PDF documents';
   }
@@ -559,6 +558,77 @@ export async function initVersionBadge() {
   return null;
 }
 
+async function createInMemorySamplePdf({ darkBg = false, pages = 4, filename = 'Sample.pdf' } = {}) {
+  await ensurePdfLibLoaded();
+  if (!window.PDFLib) return null;
+  const { PDFDocument, rgb, StandardFonts } = window.PDFLib;
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.HelveticaBold);
+  for (let i = 1; i <= pages; i++) {
+    const page = doc.addPage([612, 396]);
+    if (darkBg) {
+      page.drawRectangle({ x: 0, y: 0, width: 612, height: 396, color: rgb(0.08, 0.1, 0.14) });
+      page.drawText(`Dark Slide ${i} of ${pages}`, { x: 48, y: 210, size: 28, font, color: rgb(0.95, 0.96, 1) });
+    } else {
+      page.drawText(`Sample Document Page ${i} of ${pages}`, { x: 48, y: 210, size: 24, font, color: rgb(0.15, 0.18, 0.25) });
+    }
+  }
+  const bytes = await doc.save();
+  return new File([bytes], filename, { type: 'application/pdf', lastModified: Date.now() });
+}
+
+function registerServiceWorkerAndAnalytics() {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+
+  if (window.top !== window.self) {
+    try {
+      window.top.location = window.self.location;
+    } catch (e) {
+      document.documentElement.style.display = 'none';
+    }
+  }
+
+  if ('serviceWorker' in navigator) {
+    const registerSw = () => {
+      navigator.serviceWorker.register('./sw.js').then((reg) => {
+        reg.update().catch(() => {});
+      }).catch(() => {});
+    };
+    if (document.readyState === 'complete') {
+      registerSw();
+    } else {
+      window.addEventListener('load', registerSw, { once: true });
+    }
+
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadController && !refreshing) {
+        refreshing = true;
+        window.location.reload();
+      }
+    });
+  }
+
+  // Non-blocking Google Font loader (CSP-safe, zero render block)
+  if (!document.getElementById('jakartaFontLink')) {
+    const link = document.createElement('link');
+    link.id = 'jakartaFontLink';
+    link.rel = 'stylesheet';
+    link.href = 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap';
+    document.head.appendChild(link);
+  }
+
+  // Cloudflare Web Analytics (Production Only)
+  if (!['localhost', '127.0.0.1'].includes(window.location.hostname) && !document.querySelector('script[data-cf-beacon]')) {
+    const s = document.createElement('script');
+    s.defer = true;
+    s.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+    s.setAttribute('data-cf-beacon', '{"token": "0ffab1040573429cadd41caeceb23db9"}');
+    document.body.appendChild(s);
+  }
+}
+
 /**
  * Main Application Bootloader (Loads only Home & shell upfront; tool tabs lazy-load on first visit)
  */
@@ -568,11 +638,11 @@ export async function init() {
     return;
   }
 
+  registerServiceWorkerAndAnalytics();
   initTheme();
   initTactileFeedback();
   initLightbox();
   initConfetti();
-  initSpotlightTracking();
   initVersionBadge();
 
   initHomeTab(switchTab, {
@@ -597,15 +667,25 @@ export async function init() {
     });
   }
 
+  // Modal grab-handle bindings (replaces inline HTML onclick handlers for strict CSP)
+  [
+    ['#homeUniversalModal .bottom-sheet-grab-handle', 'closeHomeModalBtn'],
+    ['#appShareModal .bottom-sheet-grab-handle', 'closeShareModalBtn'],
+    ['#pwaInstallModal .bottom-sheet-grab-handle', 'closeInstallModalBtn']
+  ].forEach(([handleSelector, closeBtnId]) => {
+    const handleEl = document.querySelector(handleSelector);
+    if (handleEl) {
+      handleEl.addEventListener('click', () => {
+        const closeBtn = document.getElementById(closeBtnId);
+        if (closeBtn) closeBtn.click();
+      });
+    }
+  });
+
   initPWAInstallBanner();
   initConnectivityMonitor();
   initCounter();
   initPipelineProgress();
-  initCommandPalette({
-    switchTab,
-    openShareModal
-  });
-
   initShareModal();
   initEnginePreloader();
 
@@ -623,18 +703,6 @@ export async function init() {
     mobileNavHomeBtn.addEventListener('click', () => switchTab('home'));
   }
 
-
-
-  const mobileDrawerSearchBtn = document.getElementById('mobileDrawerSearchBtn');
-  if (mobileDrawerSearchBtn) {
-    mobileDrawerSearchBtn.addEventListener('click', () => {
-      closeMobileDrawer();
-      if (typeof window.openCommandPalette === 'function') {
-        window.openCommandPalette();
-      }
-    });
-  }
-
   if (mobileNavToolsBtn) {
     mobileNavToolsBtn.addEventListener('click', openMobileDrawer);
   }
@@ -647,6 +715,13 @@ export async function init() {
   if (mobileToolsDrawer) {
     mobileToolsDrawer.addEventListener('click', (e) => {
       if (e.target === mobileToolsDrawer) closeMobileDrawer();
+    });
+  }
+
+  const homeInstallTrigger = document.getElementById('homeInstallTrigger');
+  if (homeInstallTrigger) {
+    homeInstallTrigger.addEventListener('click', () => {
+      document.getElementById('headerInstallBtn')?.click();
     });
   }
 
@@ -730,49 +805,30 @@ export async function init() {
   // Handle URL query parameters and direct deep linking
   const urlParams = new URLSearchParams(window.location.search);
   const tabParam = urlParams.get('tab') || window.location.hash.replace('#', '');
+  const isDemo = urlParams.get('demo') === 'true';
+
   if (tabParam === 'slides') {
     await switchTab('slides').catch(() => {});
-    if (urlParams.get('demo') === 'true') {
-      fetch('test_samples/Sample_8_Pages.pdf')
-        .then((res) => res.blob())
-        .then((blob) => {
-          const sampleFile = new File([blob], 'Quarterly_Presentation_Slides.pdf', {
-            type: 'application/pdf',
-            lastModified: Date.now(),
-          });
-          handleSlidesBridge(sampleFile);
-        })
-        .catch((err) => console.warn('Could not load demo sample:', err));
+    if (isDemo) {
+      createInMemorySamplePdf({ darkBg: false, pages: 6, filename: 'Quarterly_Presentation_Slides.pdf' })
+        .then((file) => file && handleSlidesBridge(file))
+        .catch((err) => console.warn('Could not generate demo sample:', err));
     }
   } else if (tabParam === 'remove') {
     await switchTab('remove').catch(() => {});
   } else if (tabParam === 'invert') {
     await switchTab('invert').catch(() => {});
-    if (urlParams.get('demo') === 'true') {
-      fetch('test_samples/Dark_Sample_Slides.pdf')
-        .then((res) => res.blob())
-        .then((blob) => {
-          const sampleFile = new File([blob], 'Dark_Theme_Presentation.pdf', {
-            type: 'application/pdf',
-            lastModified: Date.now(),
-          });
-          handleInvertBridge(sampleFile);
-        })
-        .catch((err) => console.warn('Could not load demo sample:', err));
+    if (isDemo) {
+      createInMemorySamplePdf({ darkBg: true, pages: 4, filename: 'Dark_Theme_Presentation.pdf' })
+        .then((file) => file && handleInvertBridge(file))
+        .catch((err) => console.warn('Could not generate demo sample:', err));
     }
   } else if (tabParam === 'compress') {
     await switchTab('compress').catch(() => {});
-    if (urlParams.get('demo') === 'true') {
-      fetch('test_samples/Sample_8_Pages.pdf')
-        .then((res) => res.blob())
-        .then((blob) => {
-          const sampleFile = new File([blob], 'Large_Merged_Report.pdf', {
-            type: 'application/pdf',
-            lastModified: Date.now(),
-          });
-          handleCompressBridge(sampleFile);
-        })
-        .catch((err) => console.warn('Could not load demo sample:', err));
+    if (isDemo) {
+      createInMemorySamplePdf({ darkBg: false, pages: 4, filename: 'Sample_Report.pdf' })
+        .then((file) => file && handleCompressBridge(file))
+        .catch((err) => console.warn('Could not generate demo sample:', err));
     }
   } else if (tabParam === 'images') {
     await switchTab('images').catch(() => {});

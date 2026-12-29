@@ -228,6 +228,7 @@ export class WorkerPoolManager {
       this.workerTaskMap.delete(worker);
       this.pendingCallbacks.delete(id);
       reject(err);
+      this._drainQueue();
       this._scheduleIdleCleanup();
     }
   }

@@ -3,6 +3,8 @@
 .gitignore
 .assetsignore
 wrangler.jsonc
+package.json
+package-lock.json
 scripts
 scratch
 serverless
@@ -10,3 +12,7 @@ test_suite.html
 README.md
 *.md
 *.py
+assets/css/core
+assets/css/components
+assets/css/tabs
+assets/css/tailwind.dist.css

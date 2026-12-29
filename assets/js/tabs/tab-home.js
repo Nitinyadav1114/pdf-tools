@@ -66,31 +66,41 @@ export function initHomeTab(switchTab, handlers = {}) {
       return;
     }
 
-    if (imageFiles.length > 0 && pdfFiles.length === 0) {
-      if (typeof handleImageFilesAdded === 'function') {
-        handleImageFilesAdded(imageFiles);
-      }
-      if (typeof switchTab === 'function') switchTab('images');
+    if (imageFiles.length > 0 && pdfFiles.length > 0) {
+      showToast('Mixed PDF and image files detected. Please drop PDFs or images separately.', 'warning');
       return;
     }
 
-    if (pdfFiles.length >= 2) {
-      // Multiple PDFs -> default to Merge
-      if (typeof handleMergeFilesAdded === 'function') {
-        handleMergeFilesAdded(pdfFiles);
-      }
-      if (typeof switchTab === 'function') switchTab('merge');
-      return;
-    }
-
-    if (pdfFiles.length === 1) {
-      const file = pdfFiles[0];
-      const isGenuine = await isValidPdfFile(file);
-      if (!isGenuine) {
-        showToast(`Security Warning: "${file.name}" is not a genuine PDF document. Upload rejected.`, 'error');
+    try {
+      if (imageFiles.length > 0 && pdfFiles.length === 0) {
+        if (typeof handleImageFilesAdded === 'function') {
+          await handleImageFilesAdded(imageFiles);
+        }
+        if (typeof switchTab === 'function') await switchTab('images');
         return;
       }
-      openUniversalModal(file);
+
+      if (pdfFiles.length >= 2) {
+        // Multiple PDFs -> default to Merge
+        if (typeof handleMergeFilesAdded === 'function') {
+          await handleMergeFilesAdded(pdfFiles);
+        }
+        if (typeof switchTab === 'function') await switchTab('merge');
+        return;
+      }
+
+      if (pdfFiles.length === 1) {
+        const file = pdfFiles[0];
+        const isGenuine = await isValidPdfFile(file);
+        if (!isGenuine) {
+          showToast(`Security Warning: "${file.name}" is not a genuine PDF document. Upload rejected.`, 'error');
+          return;
+        }
+        openUniversalModal(file);
+      }
+    } catch (err) {
+      console.error('Failed to route dropped files:', err);
+      showToast('Could not open tool workspace offline or due to a loading error.', 'error');
     }
   }
 
@@ -99,6 +109,12 @@ export function initHomeTab(switchTab, handlers = {}) {
     homeDropzone.addEventListener('mouseenter', () => ensureAllPdfEngines().catch(() => {}), { once: true, passive: true });
     homeDropzone.addEventListener('click', (e) => {
       if (e.target.closest('.browse-link') || e.target === homeDropzone || homeDropzone.contains(e.target)) {
+        homeFileInput.click();
+      }
+    });
+    homeDropzone.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
         homeFileInput.click();
       }
     });
@@ -162,14 +178,19 @@ export function initHomeTab(switchTab, handlers = {}) {
         btn.addEventListener(evt, () => preloadEngineForTool(tab), { once: true, passive: true });
       });
 
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         const fileToProcess = pendingFile;
         closeUniversalModal();
-        if (fileToProcess && typeof handler === 'function') {
-          handler(fileToProcess);
-        }
-        if (typeof switchTab === 'function') {
-          switchTab(tab);
+        try {
+          if (fileToProcess && typeof handler === 'function') {
+            await handler(fileToProcess);
+          }
+          if (typeof switchTab === 'function') {
+            await switchTab(tab);
+          }
+        } catch (err) {
+          console.error('Universal modal action error:', err);
+          showToast('Failed to open selected tool.', 'error');
         }
       });
     }
@@ -189,7 +210,18 @@ export function initHomeTab(switchTab, handlers = {}) {
       e.preventDefault();
       const targetTab = launcher.dataset.launchTab;
       if (typeof switchTab === 'function') {
-        switchTab(targetTab);
+        switchTab(targetTab).catch(() => {});
+      }
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const launcher = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-launch-tab]') : null;
+    if (launcher && launcher.dataset.launchTab && launcher.tagName !== 'BUTTON' && launcher.tagName !== 'A') {
+      e.preventDefault();
+      if (typeof switchTab === 'function') {
+        switchTab(launcher.dataset.launchTab).catch(() => {});
       }
     }
   });

@@ -145,8 +145,8 @@ function attachGlobalDelegates() {
     const target = e.target;
     if (!target || typeof target.closest !== 'function') return;
 
-    // Delete / Remove actions
-    if (target.closest('.btn-delete, .btn-remove, .remove-file-btn, .btn-trash, #clearAllBtn, #removeAllBtn, [data-action="delete"]')) {
+  // Delete / Remove actions
+    if (target.closest('.btn-delete, .btn-remove, .remove-file-btn, .btn-trash, #clearAllBtn, #imagesClearAllBtn, [data-action="delete"]')) {
       playAudioCue('delete');
       triggerHaptic('warning');
       return;
@@ -159,15 +159,15 @@ function attachGlobalDelegates() {
       return;
     }
 
-    // Action execution buttons (Merge, Compress, Invert, etc.)
-    if (target.closest('#mergeBtn, #removeBtn, #generateSlidesBtn, #invertBtn, #compressBtn, #generatePdfBtn, #pdfToImagesBtn, #splitBtn, .btn-action-primary, .action-cta-btn')) {
+    // Action execution buttons (Merge, Remove, Slides, Invert, Compress, Images, PDF-to-Images, Split)
+    if (target.closest('#mergeBtn, #executeRemoveBtn, #executeSlidesBtn, #executeInvertBtn, #executeCompressBtn, #executeImagesBtn, #pdfToImagesExecuteBtn, #executeSplitBtn, .btn-action-primary, .action-cta-btn')) {
       playAudioCue('click');
       triggerHaptic('light');
       return;
     }
 
-    // Navigation pills and switches
-    if (target.closest('.nav-pill, .tab-pill, [data-tab], .mobile-drawer-tool-item, .theme-toggle-btn')) {
+    // Navigation tabs and theme switches
+    if (target.closest('.nav-tab, [data-tab], .mobile-drawer-tool-item, .theme-toggle-btn')) {
       playAudioCue('toggle');
       triggerHaptic('light');
       return;

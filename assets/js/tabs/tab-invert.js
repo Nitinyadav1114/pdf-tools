@@ -11,7 +11,8 @@ import {
   parsePageInput,
   isPasswordProtectedError,
   handleSharePdf,
-  trackToolUsage
+  trackToolUsage,
+  showToast
 } from '../core/utils.js';
 import { isValidPdfFile } from '../core/validators.js';
 import { ensureAllPdfEngines, ensurePdfJsLoaded } from '../core/engine-loader.js';
@@ -22,6 +23,8 @@ import {
   yieldToMainThread,
   promptMobileJobSafety,
 } from '../core/device-profile.js';
+
+let invertProgressHideTimer = null;
 
 function safeDestroyPdfProxy(doc) {
   if (doc && typeof doc.destroy === 'function') {
@@ -76,7 +79,7 @@ export async function handleInvertFileSelected(file) {
     invertState.arrayBuffer = arrayBuffer;
 
     const baseName = file.name.replace(/\.[^/.]+$/, '');
-    if (elements.invertOutputFilename) elements.invertOutputFilename.value = `${baseName}_inverted.pdf`;
+    if (elements.invertOutputFilename) elements.invertOutputFilename.value = `${baseName}_inverted`;
 
     await ensureAllPdfEngines().catch(() => {});
     if (window.pdfjsLib) {
@@ -405,10 +408,12 @@ export async function executeInvertPdf() {
 
   const totalPages = invertState.totalPages;
   let pagesToInvertSet = new Set();
-  if (invertState.pagesMode === 'custom' && invertState.customPages.trim()) {
-    pagesToInvertSet = parsePageInput(invertState.customPages, totalPages);
+  if (invertState.pagesMode === 'custom') {
+    const rawCustom = (invertState.customPages || '').trim();
+    pagesToInvertSet = parsePageInput(rawCustom, totalPages);
     if (pagesToInvertSet.size === 0) {
-      for (let p = 1; p <= totalPages; p++) pagesToInvertSet.add(p);
+      showToast(`Please enter valid page numbers between 1 and ${totalPages} (e.g. 1-3, 5).`, 'warning');
+      return;
     }
   } else {
     for (let p = 1; p <= totalPages; p++) pagesToInvertSet.add(p);
@@ -418,13 +423,22 @@ export async function executeInvertPdf() {
   if (invertState.quality === 'ultra') scaleMultiplier = 3.0;
   else if (invertState.quality === 'standard') scaleMultiplier = 1.5;
 
+  if (invertProgressHideTimer) {
+    clearTimeout(invertProgressHideTimer);
+    invertProgressHideTimer = null;
+  }
+  elements.executeInvertBtn.disabled = true;
+
   const deviceProfile = getDeviceProfile();
   const safetyDecision = await promptMobileJobSafety({
     fileSizeBytes: invertState.file?.size || invertState.arrayBuffer?.byteLength || 0,
     pageCount: pagesToInvertSet.size,
     safeCapLabel: `Cap DPI at ${deviceProfile.maxInvertScale}x + Page Cleanup`,
   });
-  if (safetyDecision === 'cancel') return;
+  if (safetyDecision === 'cancel') {
+    elements.executeInvertBtn.disabled = false;
+    return;
+  }
   if (safetyDecision === 'safe' && scaleMultiplier > deviceProfile.maxInvertScale) {
     scaleMultiplier = deviceProfile.maxInvertScale;
     if (typeof showToast === 'function') {
@@ -432,7 +446,6 @@ export async function executeInvertPdf() {
     }
   }
 
-  elements.executeInvertBtn.disabled = true;
   invertState.isCancelled = false;
   if (elements.invertProgressContainer) elements.invertProgressContainer.classList.remove('hidden');
   if (elements.invertResultCard) elements.invertResultCard.classList.add('hidden');
@@ -606,8 +619,9 @@ export async function executeInvertPdf() {
     offCanvas.height = 0;
     invertState.isCancelled = false;
     if (elements.executeInvertBtn) elements.executeInvertBtn.disabled = false;
-    setTimeout(() => {
+    invertProgressHideTimer = setTimeout(() => {
       if (elements.invertProgressContainer) elements.invertProgressContainer.classList.add('hidden');
+      invertProgressHideTimer = null;
     }, 800);
   }
 }
@@ -696,8 +710,12 @@ export function initInvertTab(switchTab) {
   const previewDetails = document.getElementById('invertPreviewDetails');
   if (previewDetails) {
     previewDetails.addEventListener('toggle', () => {
-      if (previewDetails.open && invertState.arrayBuffer && !invertState.originalCanvasCache) {
-        renderInvertComparisonPreview();
+      if (previewDetails.open) {
+        if (invertState.arrayBuffer && !invertState.originalCanvasCache) {
+          renderInvertComparisonPreview();
+        }
+      } else {
+        releaseInvertMemory();
       }
     });
   }
@@ -717,7 +735,7 @@ export function initInvertTab(switchTab) {
   }
 
   const invertModeCards = document.querySelectorAll('#invertWorkspace .preset-choice-card');
-  const invertModeRadios = document.querySelectorAll('#invertWorkspace input[name="invertMode"]');
+  const invertModeRadios = document.querySelectorAll('#invertWorkspace input[name="invertModeRadio"], #invertWorkspace input[name="invertMode"]');
   invertModeRadios.forEach((radio) => {
     radio.addEventListener('change', () => {
       if (!radio.checked) return;
@@ -725,8 +743,13 @@ export function initInvertTab(switchTab) {
       const mode = (card && card.dataset.mode) || radio.value;
       if (!mode) return;
       invertState.mode = mode;
-      invertModeCards.forEach((c) => c.classList.remove('active'));
-      if (card) card.classList.add('active');
+      invertModeCards.forEach((c) => {
+        const active = c === card;
+        c.classList.toggle('active', active);
+        c.classList.toggle('border-purple-500', active);
+        c.classList.toggle('border-slate-200/80', !active);
+        c.classList.toggle('dark:border-slate-800', !active);
+      });
       if (invertModeSelect) invertModeSelect.value = mode;
       updateInvertHint();
       if (previewDetails?.open) {

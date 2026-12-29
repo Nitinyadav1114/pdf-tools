@@ -1,0 +1,513 @@
+/* ==========================================================================
+   Home / Tool Hub Landing Page Styles
+   Isolated from tool workspace styles for clean Phase 2 SaaS Landing plug-in.
+   ========================================================================== */
+
+.home-hero-section {
+  text-align: center;
+  padding: 2rem 1rem 2.5rem 1rem;
+  max-width: 860px;
+  margin: 0 auto;
+}
+
+.home-hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.95rem;
+  border-radius: 9999px;
+  background: rgba(99, 102, 241, 0.08);
+  color: #6366f1;
+  border: 1px solid rgba(99, 102, 241, 0.2);
+  font-size: 0.75rem;
+  font-weight: 600;
+  margin-bottom: 1.25rem;
+}
+
+body.theme-dark .home-hero-badge,
+html.dark .home-hero-badge {
+  background: rgba(99, 102, 241, 0.15);
+  color: #a5b4fc;
+  border-color: rgba(99, 102, 241, 0.3);
+}
+
+.home-hero-title {
+  font-size: 2.5rem;
+  line-height: 1.18;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  margin-bottom: 1rem;
+  color: var(--text-primary);
+}
+
+@media (max-width: 640px) {
+  .home-hero-title {
+    font-size: 1.85rem;
+  }
+}
+
+.home-hero-gradient {
+  background: linear-gradient(135deg, #7f77dd 0%, #1d9e75 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+body.theme-dark .home-hero-gradient,
+html.dark .home-hero-gradient {
+  background: linear-gradient(135deg, #a59ef5 0%, #34d399 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.home-hero-desc {
+  font-size: 1.05rem;
+  color: var(--text-secondary);
+  line-height: 1.6;
+  margin-bottom: 0.5rem;
+}
+
+.home-section-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+  margin-bottom: 0.35rem;
+  text-align: center;
+}
+
+.home-section-desc {
+  font-size: 0.875rem;
+  color: var(--text-muted);
+  text-align: center;
+  margin-bottom: 1.75rem;
+}
+
+/* 8-Tool Visual Showcase Grid */
+.home-tool-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 1.25rem;
+  margin-bottom: 3.5rem;
+}
+
+.home-tool-card {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-card, #ffffff);
+  border: 1px solid var(--border-subtle, #e2e8f0);
+  border-radius: 16px;
+  padding: 1.25rem;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  transition: border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  text-align: left;
+  touch-action: manipulation;
+}
+
+body.theme-dark .home-tool-card,
+html.dark .home-tool-card {
+  background: #131b2e;
+  border-color: #1e293b;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.home-tool-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--card-accent, #6366f1);
+  opacity: 0;
+  transition: opacity 0.14s ease;
+}
+
+.home-tool-card:hover {
+  border-color: var(--card-accent, #6366f1);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+}
+
+body.theme-dark .home-tool-card:hover,
+html.dark .home-tool-card:hover {
+  border-color: var(--card-accent, #818cf8);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+
+.home-tool-card:hover::before {
+  opacity: 1;
+}
+
+.home-tool-card:active {
+  transform: scale(0.99);
+}
+
+.home-tool-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.9rem;
+}
+
+.home-tool-icon-box {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--card-bg, rgba(99, 102, 241, 0.08));
+  color: var(--card-accent, #6366f1);
+}
+
+.home-tool-badge {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  padding: 0.2rem 0.55rem;
+  border-radius: 9999px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  background: var(--surface-secondary);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-subtle);
+}
+
+.home-tool-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 0.4rem;
+}
+
+.home-tool-desc {
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+  flex-grow: 1;
+  margin-bottom: 1.15rem;
+}
+
+.home-tool-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--card-accent, #6366f1);
+}
+
+/* Security Architecture Section */
+.home-security-section {
+  margin-bottom: 2.25rem;
+}
+
+.home-security-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1rem;
+}
+
+.home-security-card {
+  background: var(--surface-card, #ffffff);
+  border: 1px solid var(--border-subtle, #e2e8f0);
+  border-radius: 16px;
+  padding: 1.35rem;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  display: flex;
+  flex-direction: column;
+}
+
+.home-security-icon-box {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(16, 185, 129, 0.08);
+  color: #10b981;
+  margin-bottom: 1rem;
+}
+
+body.theme-dark .home-security-icon-box,
+html.dark .home-security-icon-box {
+  background: rgba(16, 185, 129, 0.15);
+  color: #34d399;
+}
+
+.home-security-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 0.5rem;
+}
+
+.home-security-desc {
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+
+/* Comparison Table */
+.home-comparison-section {
+  margin-bottom: 3.5rem;
+}
+
+.comparison-table-wrapper {
+  overflow-x: auto;
+  border-radius: 18px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-card);
+  box-shadow: var(--shadow-card);
+}
+
+.comparison-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.8125rem;
+}
+
+.comparison-table th,
+.comparison-table td {
+  padding: 0.95rem 1.15rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.comparison-table th {
+  background: var(--surface-secondary);
+  font-weight: 700;
+  color: var(--text-primary);
+  font-size: 0.85rem;
+}
+
+.comparison-table tr:last-child td {
+  border-bottom: none;
+}
+
+.comparison-table .feature-col {
+  font-weight: 600;
+  color: var(--text-primary);
+  width: 28%;
+}
+
+.comparison-table .highlight-col {
+  background: rgba(99, 102, 241, 0.04);
+  font-weight: 600;
+  color: #4f46e5;
+}
+
+body.theme-dark .comparison-table .highlight-col,
+html.dark .comparison-table .highlight-col {
+  background: rgba(99, 102, 241, 0.08);
+  color: #a5b4fc;
+}
+
+.comparison-table .competitor-col {
+  color: var(--text-muted);
+}
+
+.table-badge-yes {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: #059669;
+  font-weight: 600;
+}
+
+body.theme-dark .table-badge-yes,
+html.dark .table-badge-yes {
+  color: #34d399;
+}
+
+.table-badge-no {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: #e11d48;
+  font-weight: 500;
+}
+
+body.theme-dark .table-badge-no,
+html.dark .table-badge-no {
+  color: #fb7185;
+}
+
+/* Accessible FAQ Accordion */
+.home-faq-section {
+  margin-bottom: 3.5rem;
+  max-width: 820px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.faq-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.faq-item {
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  overflow: hidden;
+  transition: border-color 0.16s ease;
+}
+
+.faq-item[open] {
+  border-color: rgba(99, 102, 241, 0.35);
+  box-shadow: 0 4px 12px -2px rgba(99, 102, 241, 0.08);
+}
+
+.faq-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.05rem 1.25rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+}
+
+.faq-summary::-webkit-details-marker {
+  display: none;
+}
+
+.faq-icon {
+  transition: transform 0.2s ease;
+  color: var(--text-muted);
+}
+
+.faq-item[open] .faq-icon {
+  transform: rotate(180deg);
+  color: #6366f1;
+}
+
+.faq-content {
+  padding: 0 1.25rem 1.15rem 1.25rem;
+  font-size: 0.84rem;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+/* Collapsible Home Sections (Keep initial home compact & ultra-fast on mobile) */
+details.home-collapsible {
+  background: #ffffff;
+  border: 1px solid var(--border-subtle, #e2e8f0);
+  border-radius: 16px;
+  padding: 0.9rem 1.15rem;
+  margin-bottom: 1.25rem;
+}
+
+body.theme-dark details.home-collapsible,
+html.dark details.home-collapsible {
+  background: #131b2e;
+  border-color: #1e293b;
+}
+
+details.home-collapsible > summary.home-collapsible-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--text-primary);
+  touch-action: manipulation;
+}
+
+details.home-collapsible > summary.home-collapsible-summary::-webkit-details-marker {
+  display: none;
+}
+
+details.home-collapsible > summary .home-collapsible-chevron {
+  transition: transform 0.14s ease;
+  flex-shrink: 0;
+}
+
+details.home-collapsible[open] > summary .home-collapsible-chevron {
+  transform: rotate(180deg);
+}
+
+details.home-collapsible[open] > .home-collapsible-body {
+  margin-top: 1rem;
+}
+
+/* PWA Install CTA Card */
+.home-install-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  background: linear-gradient(135deg, rgba(79, 70, 229, 0.06) 0%, rgba(16, 185, 129, 0.06) 100%);
+  border: 1px solid var(--border-subtle);
+  border-radius: 20px;
+  padding: 1.75rem 2rem;
+  margin-bottom: 3.5rem;
+  box-shadow: var(--shadow-card);
+}
+
+@media (min-width: 640px) {
+  .home-install-card {
+    flex-direction: row;
+  }
+}
+
+/* Universal Smart Router Modal */
+.universal-modal-card {
+  width: 100%;
+  max-width: 540px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 20px;
+  padding: 1.5rem;
+  box-shadow: var(--shadow-lg);
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.home-modal-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.65rem;
+  margin-top: 1rem;
+}
+
+.home-modal-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.75rem 0.95rem;
+  border-radius: 12px;
+  background: var(--surface-secondary);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.home-modal-btn:hover {
+  background: rgba(99, 102, 241, 0.08);
+  border-color: #6366f1;
+  color: #4f46e5;
+}
+
+body.theme-dark .home-modal-btn:hover,
+html.dark .home-modal-btn:hover {
+  background: rgba(99, 102, 241, 0.15);
+  border-color: #818cf8;
+  color: #c7d2fe;
+}

@@ -10,33 +10,19 @@
   <meta name="robots" content="index, follow">
 
   <!-- Security & Privacy Hardening -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://cloudflareinsights.com https://pdf-counter.nitinyadav0dev.workers.dev blob: data:; worker-src 'self' blob:; object-src 'self' blob:; frame-src 'self' blob:; base-uri 'self'; form-action 'self';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://cloudflareinsights.com https://pdf-counter.nitinyadav0dev.workers.dev blob: data:; worker-src 'self' blob:; object-src 'self' blob:; frame-src 'self' blob:; base-uri 'self'; form-action 'self';">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta http-equiv="Permissions-Policy" content="camera=(), microphone=(), geolocation=(), payment=(), usb=()">
 
-  <!-- Anti-Clickjacking: prevent framing by malicious third-party websites -->
-  <script>
-    if (window.top !== window.self) {
-      try {
-        window.top.location = window.self.location;
-      } catch (e) {
-        document.documentElement.style.display = 'none';
-      }
-    }
-  </script>
-
-  <!-- Typography & Icons: Non-blocking Plus Jakarta Sans & lightweight Material Symbols -->
+  <!-- Typography: Non-blocking Plus Jakarta Sans (loaded via app.js without inline handlers) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <noscript>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&display=swap" rel="stylesheet">
   </noscript>
 
   <!-- Production Single Minified Stylesheet (Zero-Waterfall Pre-bundled Architecture) -->
-  <link rel="stylesheet" href="assets/css/bundle.min.css?v=47">
+  <link rel="stylesheet" href="assets/css/bundle.min.css?v=48">
 
   <!-- Canonical URL -->
   <link rel="canonical" href="https://nitinyadav1114.github.io/pdf-tools/">
@@ -151,7 +137,7 @@
 <svg id="lucideSprite" xmlns="http://www.w3.org/2000/svg" style="display: none;" aria-hidden="true">
   <defs>
     <symbol id="lucide-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol><symbol id="lucide-shield-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol><symbol id="lucide-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></symbol><symbol id="lucide-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></symbol><symbol id="lucide-merge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 6 4-4 4 4"/><path d="M12 2v10.3a4 4 0 0 1-1.172 2.872L4 22"/><path d="m20 22-5-5"/></symbol><symbol id="lucide-scissors" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/></symbol><symbol id="lucide-split" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3"/><path d="m15 9 6-6"/></symbol><symbol id="lucide-trash-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></symbol><symbol id="lucide-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></symbol><symbol id="lucide-contrast" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 18a6 6 0 0 0 0-12v12z" fill="currentColor"/></symbol><symbol id="lucide-sun-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8a2.83 2.83 0 0 0 4 4 4 4 0 1 1-4-4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.9 4.9 1.4 1.4"/><path d="m17.7 17.7 1.4 1.4"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.3 17.7-1.4 1.4"/><path d="m19.1 4.9-1.4 1.4"/></symbol><symbol id="lucide-minimize-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" x2="21" y1="10" y2="3"/><line x1="3" x2="10" y1="21" y2="14"/></symbol><symbol id="lucide-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></symbol><symbol id="lucide-images" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 22H4a2 2 0 0 1-2-2V6"/><rect width="18" height="18" x="6" y="2" rx="2"/><circle cx="12" cy="8" r="2"/><path d="m24 16-3.5-3.5a2 2 0 0 0-2.8 0L14 16"/></symbol><symbol id="lucide-file-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><circle cx="10" cy="12" r="2"/><path d="m20 17-1.296-1.296a2.41 2.41 0 0 0-3.408 0L9 21"/></symbol><symbol id="lucide-upload-cloud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M12 12v9"/><path d="m16 16-4-4-4 4"/></symbol><symbol id="lucide-zap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></symbol><symbol id="lucide-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol><symbol id="lucide-share-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></symbol><symbol id="lucide-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></symbol><symbol id="lucide-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol><symbol id="lucide-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></symbol><symbol id="lucide-check-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol><symbol id="lucide-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol><symbol id="lucide-arrow-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol><symbol id="lucide-rotate-cw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></symbol><symbol id="lucide-rotate-ccw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol><symbol id="lucide-sparkles" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/><path d="M5 3v4"/><path d="M19 17v4"/><path d="M3 5h4"/><path d="M17 19h4"/></symbol><symbol id="lucide-refresh-cw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol><symbol id="lucide-file-text" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol><symbol id="lucide-grip-vertical" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/></symbol><symbol id="lucide-chevron-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></symbol><symbol id="lucide-chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></symbol><symbol id="lucide-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol><symbol id="lucide-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol><symbol id="lucide-smartphone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></symbol><symbol id="lucide-monitor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></symbol><symbol id="lucide-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol><symbol id="lucide-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol><symbol id="lucide-whatsapp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21l1.65-3.8a9 9 0 1 1 3.4 2.9L3 21"/><path d="M9 10a.5.5 0 0 0 1 0V9a.5.5 0 0 0-1 0v1a5 5 0 0 0 5 5h1a.5.5 0 0 0 0-1h-1a.5.5 0 0 0 0 1"/></symbol><symbol id="lucide-mail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></symbol><symbol id="lucide-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol><symbol id="lucide-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></symbol><symbol id="lucide-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></symbol><symbol id="lucide-sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/><line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/><line x1="1" x2="7" y1="14" y2="14"/><line x1="9" x2="15" y1="8" y2="8"/><line x1="17" x2="23" y1="16" y2="16"/></symbol><symbol id="lucide-devices" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="10" height="14" x="2" y="7" rx="2"/><path d="M12 17h.01"/><path d="M17 19h5a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v2"/></symbol><symbol id="lucide-folder-zip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 20H4a2 2 0 0 1-2-2V5c0-1.1.9-2 2-2h3.93a2 2 0 0 1 1.66.9l.82 1.2a2 2 0 0 0 1.66.9H20a2 2 0 0 1 2 2v3"/><circle cx="18" cy="18" r="3"/><path d="M18 11v3"/><path d="M16 12.5h4"/></symbol>
-  <symbol id="lucide-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol><symbol id="lucide-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol><symbol id="lucide-bar-chart-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" x2="18" y1="20" y2="10"/><line x1="12" x2="12" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="14"/></symbol><symbol id="lucide-rotate-ccw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol><symbol id="lucide-command" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3"/></symbol><symbol id="lucide-volume-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></symbol><symbol id="lucide-volume-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/></symbol><symbol id="lucide-minus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" x2="19" y1="12" y2="12"/></symbol></defs>
+  <symbol id="lucide-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol><symbol id="lucide-bar-chart-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" x2="18" y1="20" y2="10"/><line x1="12" x2="12" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="14"/></symbol><symbol id="lucide-command" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3"/></symbol><symbol id="lucide-volume-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></symbol><symbol id="lucide-volume-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/></symbol><symbol id="lucide-minus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" x2="19" y1="12" y2="12"/></symbol><symbol id="lucide-analytics" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></symbol><symbol id="lucide-cancel" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></symbol><symbol id="lucide-crop-free" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></symbol><symbol id="lucide-high-density" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/><path d="M15 3v18"/></symbol><symbol id="lucide-memory" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/><path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/></symbol><symbol id="lucide-palette" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></symbol><symbol id="lucide-sort" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 16 4 4 4-4"/><path d="M7 20V4"/><path d="m21 8-4-4-4 4"/><path d="M17 4v16"/></symbol><symbol id="lucide-touch-app" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></symbol><symbol id="lucide-warning" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol></defs>
 </svg>
 
   <div class="app-container">
@@ -169,10 +155,10 @@
         </div>
         <div class="brand-meta">
           <div class="brand-title-row">
-            <h1 class="brand-title" id="appMainTitle">PDF Tools</h1>
+            <span class="brand-title" id="appMainTitle">PDF Tools</span>
             <span class="brand-badge">100% Private</span>
           </div>
-          <p class="brand-subtitle" id="appMainSubtitle">Sort by timestamp or drag &amp; drop to reorder</p>
+          <p class="brand-subtitle" id="appMainSubtitle">100% In-Browser &amp; Private PDF Tools • Zero Server Uploads</p>
         </div>
       </div>
       <div class="header-right">
@@ -181,7 +167,7 @@
             <span class="privacy-dot-ping"></span>
             <span class="privacy-dot-solid"></span>
           </span>
-          <svg class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true"><use href="#lucide-lock"></use></svg>
+          <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true"><use href="#lucide-lock"></use></svg>
           <span class="privacy-text-full">100% Private &amp; Offline</span>
           <span class="privacy-text-short">Private</span>
         </div>
@@ -198,40 +184,40 @@
 
     <!-- Capsule Navigation Tabs -->
     <div class="nav-tabs-wrapper">
-      <nav class="nav-tabs" aria-label="Tool selection">
-        <button class="nav-tab active" id="tabHomeBtn" data-tab="home">
+      <nav class="nav-tabs" aria-label="Tool selection" role="tablist">
+        <button type="button" role="tab" aria-selected="true" aria-controls="homeTabView" class="nav-tab active" id="tabHomeBtn" data-tab="home">
           <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-grid"></use></svg>
           All Tools
         </button>
-        <button class="nav-tab" id="tabMergeBtn" data-tab="merge">
+        <button type="button" role="tab" aria-selected="false" aria-controls="mergeTabView" class="nav-tab" id="tabMergeBtn" data-tab="merge">
           <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-merge"></use></svg>
           Merge PDFs
         </button>
-        <button class="nav-tab" id="tabRemoveBtn" data-tab="remove">
+        <button type="button" role="tab" aria-selected="false" aria-controls="removeTabView" class="nav-tab" id="tabRemoveBtn" data-tab="remove">
           <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-scissors"></use></svg>
           Remove Pages
         </button>
-        <button class="nav-tab" id="tabSlidesBtn" data-tab="slides">
+        <button type="button" role="tab" aria-selected="false" aria-controls="slidesTabView" class="nav-tab" id="tabSlidesBtn" data-tab="slides">
           <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-layers"></use></svg>
           Slides to A4
         </button>
-        <button class="nav-tab" id="tabInvertBtn" data-tab="invert">
+        <button type="button" role="tab" aria-selected="false" aria-controls="invertTabView" class="nav-tab" id="tabInvertBtn" data-tab="invert">
           <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-sun-moon"></use></svg>
           Invert Colors
         </button>
-        <button class="nav-tab" id="tabCompressBtn" data-tab="compress">
+        <button type="button" role="tab" aria-selected="false" aria-controls="compressTabView" class="nav-tab" id="tabCompressBtn" data-tab="compress">
           <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-minimize-2"></use></svg>
           Compress PDF
         </button>
-        <button class="nav-tab" id="tabImagesBtn" data-tab="images">
+        <button type="button" role="tab" aria-selected="false" aria-controls="imagesTabView" class="nav-tab" id="tabImagesBtn" data-tab="images">
           <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-images"></use></svg>
           Image to PDF
         </button>
-        <button class="nav-tab" id="tabPdfToImagesBtn" data-tab="pdftoimages">
+        <button type="button" role="tab" aria-selected="false" aria-controls="pdfToImagesTabView" class="nav-tab" id="tabPdfToImagesBtn" data-tab="pdftoimages">
           <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-file-image"></use></svg>
           PDF to Images
         </button>
-        <button class="nav-tab" id="tabSplitBtn" data-tab="split">
+        <button type="button" role="tab" aria-selected="false" aria-controls="splitTabView" class="nav-tab" id="tabSplitBtn" data-tab="split">
           <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-split"></use></svg>
           Split PDF
         </button>
@@ -243,7 +229,7 @@
       <!-- ============================================== -->
       <!-- TAB 0: ALL TOOLS HUB / LANDING PAGE VIEW       -->
       <!-- ============================================== -->
-      <div id="homeTabView" class="tab-view active">
+      <div id="homeTabView" class="tab-view active" role="tabpanel" aria-labelledby="tabHomeBtn">
         <!-- Hero Section -->
         <section class="home-hero-section">
           <div class="home-hero-badge">
@@ -279,7 +265,6 @@
                 <span>Local Sandbox</span>
               </div>
             </div>
-            <div class="dropzone-ambient-orb blur-3xl pointer-events-none"></div>
             <input type="file" id="homeFileInput" multiple accept=".pdf,image/*,application/pdf" class="file-input-hidden hidden" aria-label="Select files for smart routing">
             <div class="dropzone-content">
               <div class="dropzone-icon-box" style="color: var(--tool-home);">
@@ -392,7 +377,7 @@
             <div class="home-tool-card" data-launch-tab="invert" role="button" tabindex="0" aria-label="Open Invert Colors tool" style="--card-accent: var(--tool-invert); --card-bg: var(--tool-invert-bg); --card-glow: var(--tool-invert-glow);">
               <div class="home-tool-card-header">
                 <div class="home-tool-icon-box">
-                  <span class="material-symbols-outlined text-[24px]">invert_colors</span>
+                  <svg width="24" height="24" class="w-6 h-6 shrink-0" aria-hidden="true"><use href="#lucide-sun-moon"></use></svg>
                 </div>
                 <span class="home-tool-badge">Ink Saver</span>
               </div>
@@ -446,7 +431,7 @@
           <div class="home-security-grid">
             <div class="home-security-card">
               <div class="home-security-icon-box">
-                <span class="material-symbols-outlined text-[24px]">lock</span>
+                <svg width="24" height="24" class="w-6 h-6 shrink-0" aria-hidden="true"><use href="#lucide-lock"></use></svg>
               </div>
               <h3 class="home-security-title">Zero Cloud Uploads</h3>
               <p class="home-security-desc">Your files never touch any remote server, cloud API, or third-party database. Every single byte is read, rendered, and processed locally inside your web browser sandbox.</p>
@@ -454,7 +439,7 @@
 
             <div class="home-security-card">
               <div class="home-security-icon-box">
-                <span class="material-symbols-outlined text-[24px]">memory</span>
+                <svg width="24" height="24" class="w-6 h-6 shrink-0" aria-hidden="true"><use href="#lucide-memory"></use></svg>
               </div>
               <h3 class="home-security-title">WebAssembly &amp; Web Workers</h3>
               <p class="home-security-desc">High-performance calculations execute across multithreaded client-side Web Workers using WebAssembly, ensuring 60 FPS fluid rendering and zero server wait queues.</p>
@@ -462,7 +447,7 @@
 
             <div class="home-security-card">
               <div class="home-security-icon-box">
-                <span class="material-symbols-outlined text-[24px]">delete_sweep</span>
+                <svg width="24" height="24" class="w-6 h-6 shrink-0" aria-hidden="true"><use href="#lucide-trash-2"></use></svg>
               </div>
               <h3 class="home-security-title">Instant RAM Purge</h3>
               <p class="home-security-desc">Files exist strictly in volatile browser memory while you work. Closing or reloading your tab immediately frees RAM, leaving zero residual files or temporary logs anywhere.</p>
@@ -494,37 +479,37 @@
                   <tbody>
                     <tr>
                       <td class="feature-col">File Privacy &amp; Storage</td>
-                      <td class="highlight-col"><span class="table-badge-yes"><span class="material-symbols-outlined text-[16px]">check_circle</span>100% In-Browser (Zero uploads)</span></td>
-                      <td class="competitor-col"><span class="table-badge-no"><span class="material-symbols-outlined text-[16px]">cancel</span>Uploaded to 3rd-party servers</span></td>
-                      <td class="competitor-col"><span class="table-badge-no"><span class="material-symbols-outlined text-[16px]">cancel</span>Uploaded to Adobe Cloud</span></td>
+                      <td class="highlight-col"><span class="table-badge-yes"><svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-check-circle"></use></svg>100% In-Browser (Zero uploads)</span></td>
+                      <td class="competitor-col"><span class="table-badge-no"><svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-cancel"></use></svg>Uploaded to 3rd-party servers</span></td>
+                      <td class="competitor-col"><span class="table-badge-no"><svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-cancel"></use></svg>Uploaded to Adobe Cloud</span></td>
                     </tr>
                     <tr>
                       <td class="feature-col">Offline Support (PWA)</td>
-                      <td class="highlight-col"><span class="table-badge-yes"><span class="material-symbols-outlined text-[16px]">check_circle</span>Works 100% Offline</span></td>
-                      <td class="competitor-col"><span class="table-badge-no"><span class="material-symbols-outlined text-[16px]">cancel</span>Requires active internet</span></td>
-                      <td class="competitor-col"><span class="table-badge-no"><span class="material-symbols-outlined text-[16px]">cancel</span>Requires active internet</span></td>
+                      <td class="highlight-col"><span class="table-badge-yes"><svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-check-circle"></use></svg>Works 100% Offline</span></td>
+                      <td class="competitor-col"><span class="table-badge-no"><svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-cancel"></use></svg>Requires active internet</span></td>
+                      <td class="competitor-col"><span class="table-badge-no"><svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-cancel"></use></svg>Requires active internet</span></td>
                     </tr>
                     <tr>
                       <td class="feature-col">Daily Usage Limits</td>
-                      <td class="highlight-col"><span class="table-badge-yes"><span class="material-symbols-outlined text-[16px]">check_circle</span>Unlimited &amp; Free Forever</span></td>
+                      <td class="highlight-col"><span class="table-badge-yes"><svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-check-circle"></use></svg>Unlimited &amp; Free Forever</span></td>
                       <td class="competitor-col">2–3 tasks/day free limit</td>
                       <td class="competitor-col">Paywall after trial preview</td>
                     </tr>
                     <tr>
                       <td class="feature-col">Processing Speed</td>
-                      <td class="highlight-col"><span class="table-badge-yes"><span class="material-symbols-outlined text-[16px]">check_circle</span>Instant (No upload latency)</span></td>
+                      <td class="highlight-col"><span class="table-badge-yes"><svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-check-circle"></use></svg>Instant (No upload latency)</span></td>
                       <td class="competitor-col">Upload + Queue + Download wait</td>
                       <td class="competitor-col">Upload + Conversion wait</td>
                     </tr>
                     <tr>
                       <td class="feature-col">GDPR / Compliance Safety</td>
-                      <td class="highlight-col"><span class="table-badge-yes"><span class="material-symbols-outlined text-[16px]">check_circle</span>100% Safe (No data transfer)</span></td>
+                      <td class="highlight-col"><span class="table-badge-yes"><svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-check-circle"></use></svg>100% Safe (No data transfer)</span></td>
                       <td class="competitor-col">Data transferred to remote servers</td>
                       <td class="competitor-col">Requires account &amp; cloud consent</td>
                     </tr>
                     <tr>
                       <td class="feature-col">Ads &amp; Upsell Popups</td>
-                      <td class="highlight-col"><span class="table-badge-yes"><span class="material-symbols-outlined text-[16px]">check_circle</span>Zero Ads &amp; Zero Popups</span></td>
+                      <td class="highlight-col"><span class="table-badge-yes"><svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-check-circle"></use></svg>Zero Ads &amp; Zero Popups</span></td>
                       <td class="competitor-col">Intrusive ads &amp; upgrade prompts</td>
                       <td class="competitor-col">Aggressive Creative Cloud upsells</td>
                     </tr>
@@ -550,7 +535,7 @@
                 <details class="faq-item">
                   <summary class="faq-summary">
                     <span>Are my PDF files really safe and never uploaded to any server?</span>
-                    <span class="material-symbols-outlined faq-icon">expand_more</span>
+                    <svg width="20" height="20" class="w-5 h-5 shrink-0 faq-icon" aria-hidden="true"><use href="#lucide-chevron-down"></use></svg>
                   </summary>
                   <div class="faq-content">
                     Yes, absolutely 100%. PDF Tools operates entirely inside your web browser using pure client-side WebAssembly and JavaScript (PDF-Lib and PDF.js). When you select or drag a file into the app, your browser loads it directly from your device storage into memory. No network packets containing your document are ever transmitted over the internet.
@@ -560,7 +545,7 @@
                 <details class="faq-item">
                   <summary class="faq-summary">
                     <span>Can I use PDF Tools when I am completely offline?</span>
-                    <span class="material-symbols-outlined faq-icon">expand_more</span>
+                    <svg width="20" height="20" class="w-5 h-5 shrink-0 faq-icon" aria-hidden="true"><use href="#lucide-chevron-down"></use></svg>
                   </summary>
                   <div class="faq-content">
                     Yes! Our Service Worker precaches all required application code, libraries, and design assets on your first visit. You can install PDF Tools as a Progressive Web App (PWA) on your desktop or mobile device and run all 8 tools on airplanes, field sites, or air-gapped secure networks with zero internet access.
@@ -570,7 +555,7 @@
                 <details class="faq-item">
                   <summary class="faq-summary">
                     <span>Is there any file size limit or daily quota?</span>
-                    <span class="material-symbols-outlined faq-icon">expand_more</span>
+                    <svg width="20" height="20" class="w-5 h-5 shrink-0 faq-icon" aria-hidden="true"><use href="#lucide-chevron-down"></use></svg>
                   </summary>
                   <div class="faq-content">
                     There are zero artificial limits, no subscriptions, and no daily task quotas. Processing speed and capacity depend solely on your computer or mobile device's available RAM and CPU power. Most modern devices can easily process documents containing hundreds of pages or images.
@@ -580,7 +565,7 @@
                 <details class="faq-item">
                   <summary class="faq-summary">
                     <span>Which browsers and operating systems are supported?</span>
-                    <span class="material-symbols-outlined faq-icon">expand_more</span>
+                    <svg width="20" height="20" class="w-5 h-5 shrink-0 faq-icon" aria-hidden="true"><use href="#lucide-chevron-down"></use></svg>
                   </summary>
                   <div class="faq-content">
                     PDF Tools works on all modern web browsers supporting ES modules and HTML5 Canvas, including Google Chrome, Microsoft Edge, Mozilla Firefox, Apple Safari, Brave, and Opera across Windows, macOS, Linux, Android, and iOS.
@@ -590,7 +575,7 @@
                 <details class="faq-item">
                   <summary class="faq-summary">
                     <span>How does the Universal Dropzone work?</span>
-                    <span class="material-symbols-outlined faq-icon">expand_more</span>
+                    <svg width="20" height="20" class="w-5 h-5 shrink-0 faq-icon" aria-hidden="true"><use href="#lucide-chevron-down"></use></svg>
                   </summary>
                   <div class="faq-content">
                     Our smart file router automatically inspects dropped files: if you drop multiple PDFs, it instantly routes them to the Merge tool. If you drop image files (JPG, PNG, WebP), it routes them to Image to PDF. If you drop a single PDF, a quick launcher modal opens allowing you to choose any of our 7 PDF tools with a single click.
@@ -605,7 +590,7 @@
         <section class="home-install-card">
           <div class="flex items-center gap-4">
             <div class="w-12 h-12 rounded-2xl bg-primary-container text-white flex items-center justify-center shrink-0 shadow-md">
-              <span class="material-symbols-outlined text-[28px]">download_for_offline</span>
+              <svg width="28" height="28" class="w-7 h-7 shrink-0" aria-hidden="true"><use href="#lucide-download"></use></svg>
             </div>
             <div>
               <h3 class="text-base font-bold text-on-surface dark:text-white">Install PDF Tools Desktop &amp; Mobile App</h3>
@@ -613,8 +598,8 @@
             </div>
           </div>
           <div class="flex items-center gap-3 w-full sm:w-auto">
-            <button type="button" class="btn-cta btn-shimmer text-xs py-2.5 px-6 shadow-md" onclick="document.getElementById('headerInstallBtn') ? document.getElementById('headerInstallBtn').click() : null">
-              <span class="material-symbols-outlined text-[16px]">download</span>
+            <button type="button" id="homeInstallTrigger" class="btn-cta btn-cta-indigo btn-shimmer text-xs py-2.5 px-6 shadow-md">
+              <svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-download"></use></svg>
               Install App Now
             </button>
           </div>
@@ -624,28 +609,28 @@
     <div class="preset-grid mb-6 pt-2">
       <div class="file-card flex-col items-start gap-1 p-4">
         <div class="dropzone-icon-box" style="width: 36px; height: 36px; margin-bottom: 0.5rem; border-radius: 10px;">
-          <span class="material-symbols-outlined text-[20px]">layers</span>
+          <svg width="20" height="20" class="w-5 h-5 shrink-0" aria-hidden="true"><use href="#lucide-layers"></use></svg>
         </div>
         <span class="text-xs font-bold text-on-surface dark:text-white">Unlimited Batching</span>
         <span class="text-[11px] text-slate-muted dark:text-slate-400 leading-tight">Combine as many documents as your RAM supports.</span>
       </div>
       <div class="file-card flex-col items-start gap-1 p-4">
         <div class="dropzone-icon-box" style="width: 36px; height: 36px; margin-bottom: 0.5rem; border-radius: 10px; color: #10b981;">
-          <span class="material-symbols-outlined text-[20px]">lock_clock</span>
+          <svg width="20" height="20" class="w-5 h-5 shrink-0" aria-hidden="true"><use href="#lucide-lock"></use></svg>
         </div>
         <span class="text-xs font-bold text-on-surface dark:text-white">Immediate RAM Purge</span>
         <span class="text-[11px] text-slate-muted dark:text-slate-400 leading-tight">Cached buffers clear as soon as the tab closes.</span>
       </div>
       <div class="file-card flex-col items-start gap-1 p-4">
         <div class="dropzone-icon-box" style="width: 36px; height: 36px; margin-bottom: 0.5rem; border-radius: 10px; color: #6366f1;">
-          <span class="material-symbols-outlined text-[20px]">speed</span>
+          <svg width="20" height="20" class="w-5 h-5 shrink-0" aria-hidden="true"><use href="#lucide-zap"></use></svg>
         </div>
         <span class="text-xs font-bold text-on-surface dark:text-white">Instant Export</span>
         <span class="text-[11px] text-slate-muted dark:text-slate-400 leading-tight">No upload queues or remote render wait times.</span>
       </div>
       <div class="file-card flex-col items-start gap-1 p-4">
         <div class="dropzone-icon-box" style="width: 36px; height: 36px; margin-bottom: 0.5rem; border-radius: 10px; color: #f59e0b;">
-          <span class="material-symbols-outlined text-[20px]">offline_pin</span>
+          <svg width="20" height="20" class="w-5 h-5 shrink-0" aria-hidden="true"><use href="#lucide-shield-check"></use></svg>
         </div>
         <span class="text-xs font-bold text-on-surface dark:text-white">PWA Ready</span>
         <span class="text-[11px] text-slate-muted dark:text-slate-400 leading-tight">Works flawlessly without active Wi-Fi connection.</span>
@@ -668,7 +653,7 @@
           <!-- Metric 1: Visitors -->
           <div class="flex items-center justify-center gap-4 py-2 sm:border-r border-slate-200/60 dark:border-slate-800">
             <div class="w-12 h-12 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-primary-container dark:text-indigo-400 flex items-center justify-center shrink-0 shadow-sm border border-indigo-100 dark:border-indigo-900/40">
-              <span class="material-symbols-outlined text-[26px]">groups</span>
+              <svg width="26" height="26" class="w-7 h-7 shrink-0" aria-hidden="true"><use href="#lucide-users"></use></svg>
             </div>
             <div class="flex flex-col text-left">
               <span class="text-2xl font-bold tracking-tight text-on-surface dark:text-white" id="statVisitorsCount">1,480+</span>
@@ -698,17 +683,16 @@
       <!-- ============================================== -->
       <!-- TAB 1: MERGE PDFS VIEW                         -->
       <!-- ============================================== -->
-      <div id="mergeTabView" class="tab-view hidden">
+      <div id="mergeTabView" class="tab-view hidden" role="tabpanel" aria-labelledby="tabMergeBtn">
         <!-- Upload Drop Zone -->
         <section class="dropzone-section mb-6">
           <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Drop your PDF files here or browse to merge">
             <!-- Ambient subtle Indigo Glow Backdrop -->
-            <div class="dropzone-ambient-orb blur-3xl pointer-events-none"></div>
             <input type="file" id="fileInput" multiple accept=".pdf,application/pdf" class="file-input-hidden hidden" aria-label="Select PDF files to merge">
             <div class="dropzone-content">
               <!-- Floating Upload Orb -->
               <div class="dropzone-icon-box">
-                <span class="material-symbols-outlined text-[32px]">upload_file</span>
+                <svg width="32" height="32" class="w-8 h-8 shrink-0" aria-hidden="true"><use href="#lucide-upload-cloud"></use></svg>
               </div>
               <h2 class="dropzone-title">
                 <span class="drop-text-desktop">Drop your PDF files here</span>
@@ -744,7 +728,7 @@
             <div class="toolbar-right flex items-center flex-wrap gap-3">
               <!-- Sort Dropdown -->
               <div class="sort-control-group flex items-center gap-1.5 bg-slate-100/80 dark:bg-slate-900/80 px-3 py-1.5 rounded-xl border border-slate-200/70 dark:border-slate-800">
-                <span class="material-symbols-outlined text-slate-muted dark:text-slate-400 text-[16px]">sort</span>
+                <svg width="16" height="16" class="w-4 h-4 shrink-0 text-slate-muted dark:text-slate-400" aria-hidden="true"><use href="#lucide-sort"></use></svg>
                 <label for="sortSelect" class="sort-label text-xs text-slate-muted dark:text-slate-400 whitespace-nowrap font-semibold">Sort:</label>
                 <select id="sortSelect" class="select-dropdown bg-transparent text-xs text-on-surface dark:text-slate-200 font-semibold focus:outline-none cursor-pointer pr-1">
                   <option value="time-asc" selected class="dark:bg-[#131b2e] dark:text-slate-200">⏱️ Timestamp (Oldest first)</option>
@@ -767,11 +751,11 @@
 
               <!-- Action buttons -->
               <button id="addMoreBtn" class="btn btn-secondary inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-300 text-xs font-bold hover:bg-indigo-100 dark:hover:bg-indigo-900/50 border border-indigo-100 dark:border-indigo-900/40 transition-colors" type="button">
-                <span class="material-symbols-outlined text-[16px]">add</span>
+                <svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-plus"></use></svg>
                 <span>Add Files</span>
               </button>
               <button id="clearAllBtn" class="btn btn-danger-outline inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 text-xs font-bold hover:bg-red-100 dark:hover:bg-red-900/40 border border-red-100 dark:border-red-900/40 transition-colors" type="button" title="Remove all files">
-                <span class="material-symbols-outlined text-[16px]">delete_sweep</span>
+                <svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-trash-2"></use></svg>
                 <span>Clear</span>
               </button>
             </div>
@@ -779,7 +763,7 @@
 
           <!-- Drag Reorder Hint Bar -->
           <div class="drag-hint-banner flex items-center justify-center gap-2 text-slate-500 dark:text-slate-400 text-xs py-2 px-4 rounded-xl bg-slate-100/60 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800 mb-4">
-            <span class="material-symbols-outlined text-[18px]">touch_app</span>
+            <svg width="18" height="18" class="w-5 h-5 shrink-0" aria-hidden="true"><use href="#lucide-touch-app"></use></svg>
             <span>Drag any card using the grip handle or whole card to reorder your PDFs into your preferred sequence.</span>
           </div>
 
@@ -793,7 +777,7 @@
               <div class="output-filename-group flex flex-col gap-1.5">
                 <label for="outputFilename" class="filename-label text-xs text-slate-muted dark:text-slate-400 font-semibold">Output File Name:</label>
                 <div class="filename-input-wrapper flex items-center bg-slate-100/80 dark:bg-slate-900/80 rounded-xl overflow-hidden border border-slate-200/80 dark:border-slate-800 focus-within:ring-2 focus-within:ring-indigo-500 transition-all">
-                  <span class="material-symbols-outlined text-slate-muted dark:text-slate-400 text-[18px] pl-3">description</span>
+                  <span class="pl-3 flex items-center shrink-0"><svg width="18" height="18" class="w-5 h-5 shrink-0 text-slate-muted dark:text-slate-400" aria-hidden="true"><use href="#lucide-file-text"></use></svg></span>
                   <input type="text" id="outputFilename" class="input-text bg-transparent px-2.5 py-2 text-sm text-on-surface dark:text-white font-semibold focus:outline-none w-44" placeholder="merged-document" value="merged-document">
                   <span class="file-extension bg-slate-200/70 dark:bg-slate-800 px-3 py-2 text-xs text-on-surface-variant dark:text-slate-300 font-mono font-bold">.pdf</span>
                 </div>
@@ -808,7 +792,7 @@
                 <div class="flex flex-col">
                   <span class="text-xs font-bold text-on-surface dark:text-slate-200 flex items-center gap-1">
                     Compress &amp; Optimize output
-                    <span class="material-symbols-outlined text-[15px] text-slate-muted dark:text-slate-400 cursor-help" title="Lossless compression removes duplicate font subsets and unifies internal object streams without quality reduction">info</span>
+                    <svg width="15" height="15" class="w-4 h-4 shrink-0 text-slate-muted dark:text-slate-400 cursor-help" title="Lossless compression removes duplicate font subsets and unifies internal object streams without quality reduction" aria-hidden="true"><use href="#lucide-info"></use></svg>
                   </span>
                   <span class="text-[11px] text-slate-muted dark:text-slate-400 leading-tight">Lossless Object Streams — prevents large file bloat</span>
                 </div>
@@ -818,7 +802,7 @@
             <!-- Execution Primary CTA Button -->
             <div class="merge-button-wrapper flex items-center justify-end shrink-0">
               <button id="mergeBtn" class="btn btn-primary btn-lg btn-shimmer w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-full bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-500 hover:to-indigo-600 text-white text-sm font-bold shadow-lg shadow-indigo-500/25 hover:shadow-indigo-500/40 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200" type="button">
-                <span class="material-symbols-outlined text-[20px]">auto_fix_high</span>
+                <svg width="20" height="20" class="w-5 h-5 shrink-0" aria-hidden="true"><use href="#lucide-sparkles"></use></svg>
                 <span>Merge PDFs Now</span>
                 <span class="shortcut-badge px-2 py-0.5 rounded-md bg-white/20 text-white text-[11px] ml-1 font-mono tracking-tight font-medium">⌘↵</span>
               </button>
@@ -843,7 +827,7 @@
           <div id="resultCard" class="result-card hidden w-full bg-emerald-tint rounded-xl p-5 shadow-sm border border-emerald-200 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-6">
             <div class="flex items-center gap-3">
               <div class="result-icon w-10 h-10 rounded-full bg-tertiary-container text-white flex items-center justify-center shrink-0">
-                <span class="material-symbols-outlined text-[24px]">task_alt</span>
+                <svg width="24" height="24" class="w-6 h-6 shrink-0" aria-hidden="true"><use href="#lucide-check-circle"></use></svg>
               </div>
               <div class="result-details">
                 <h3 class="result-title text-sm font-bold text-tertiary-container">Merge Complete!</h3>
@@ -852,19 +836,19 @@
             </div>
             <div class="result-actions flex items-center gap-2 flex-wrap">
               <a id="downloadBtn" class="btn btn-success inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-primary-container text-white text-xs font-semibold shadow hover:bg-primary transition-all" download="merged-document.pdf">
-                <span class="material-symbols-outlined text-[16px]">download</span>
+                <svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-download"></use></svg>
                 <span>Download PDF</span>
               </a>
               <button id="previewBtn" class="btn btn-secondary inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white text-on-surface text-xs font-semibold shadow-sm hover:bg-slate-50 transition-all border border-slate-200" type="button">
-                <span class="material-symbols-outlined text-[16px]">visibility</span>
+                <svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-eye"></use></svg>
                 <span>Preview</span>
               </button>
               <button type="button" id="shareBtn" class="btn btn-secondary btn-share-pdf hidden inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white text-on-surface text-xs font-semibold shadow-sm hover:bg-slate-50 transition-all border border-slate-200" title="Share PDF via WhatsApp, Gmail, Slack, AirDrop">
-                <span class="material-symbols-outlined text-[16px]">share</span>
+                <svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-share-2"></use></svg>
                 <span>Share</span>
               </button>
               <button type="button" id="mergeSendToCompressBtn" class="btn btn-secondary btn-flow-jump inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white text-on-surface text-xs font-semibold shadow-sm hover:bg-slate-50 transition-all border border-slate-200" title="Send this merged PDF directly to Compress tool without re-uploading">
-                <span class="material-symbols-outlined text-[16px]">compress</span>
+                <svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-minimize-2"></use></svg>
                 <span>Compress PDF</span>
               </button>
             </div>
@@ -875,17 +859,16 @@
       <!-- ============================================== -->
       <!-- TAB 2: REMOVE PAGES VIEW                       -->
       <!-- ============================================== -->
-      <div id="removeTabView" class="tab-view hidden">
+      <div id="removeTabView" class="tab-view hidden" role="tabpanel" aria-labelledby="tabRemoveBtn">
         <!-- Single PDF Upload Dropzone -->
         <section class="dropzone-section mb-6" id="removeDropzoneSection">
           <div id="removeDropzone" class="dropzone" tabindex="0" role="button" aria-label="Select a PDF to Remove Pages or browse from your device">
             <!-- Ambient subtle Rose Glow Backdrop -->
-            <div class="dropzone-ambient-orb blur-3xl pointer-events-none"></div>
             <input type="file" id="removeFileInput" accept=".pdf,application/pdf" class="file-input-hidden hidden" aria-label="Select PDF file to remove pages">
             <div class="dropzone-content">
               <!-- Floating Upload Orb -->
               <div class="dropzone-icon-box">
-                <span class="material-symbols-outlined text-[32px]">content_cut</span>
+                <svg width="32" height="32" class="w-8 h-8 shrink-0" aria-hidden="true"><use href="#lucide-scissors"></use></svg>
               </div>
               <h2 class="dropzone-title">
                 <span class="drop-text-desktop">Select a PDF to Remove Pages</span>
@@ -915,8 +898,8 @@
                 <p id="removeFileSubtext" class="loaded-file-sub text-xs text-slate-muted dark:text-slate-400">12 pages &bull; 1.4 MB</p>
               </div>
             </div>
-            <button id="removeChangeFileBtn" class="btn btn-secondary inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-100/80 dark:bg-slate-900/80 hover:bg-slate-200/80 dark:hover:bg-slate-800 text-on-surface dark:text-slate-200 text-xs font-semibold border border-slate-200/80 dark:border-slate-800 transition-colors shrink-0">
-              <span class="material-symbols-outlined text-[16px]">sync</span>
+            <button type="button" id="removeChangeFileBtn" class="btn btn-secondary inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-100/80 dark:bg-slate-900/80 hover:bg-slate-200/80 dark:hover:bg-slate-800 text-on-surface dark:text-slate-200 text-xs font-semibold border border-slate-200/80 dark:border-slate-800 transition-colors shrink-0">
+              <svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-refresh-cw"></use></svg>
               <span>Change File</span>
             </button>
           </div>
@@ -925,7 +908,7 @@
           <div class="page-select-toolbar w-full bg-surface-container-lowest/80 dark:bg-[#131b2e]/80 p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div class="page-input-wrapper flex items-center gap-3 flex-1 min-w-[260px]">
               <label for="pagesToDeleteInput" class="page-input-label text-xs font-bold text-rose-600 dark:text-rose-400 flex items-center gap-1.5 whitespace-nowrap">
-                <span class="material-symbols-outlined text-[18px]">delete_sweep</span>
+                <svg width="18" height="18" class="w-5 h-5 shrink-0" aria-hidden="true"><use href="#lucide-trash-2"></use></svg>
                 Pages to Delete:
               </label>
               <input type="text" id="pagesToDeleteInput" class="input-text page-numbers-input flex-1 bg-slate-100/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 rounded-xl px-3 py-2 text-xs sm:text-sm text-on-surface dark:text-white font-mono focus:outline-none focus:ring-2 focus:ring-rose-500" placeholder="e.g. 1, 2, 7, 8 or 3-5">
@@ -938,18 +921,18 @@
               <button id="btnClearSelect" class="btn-chip btn-chip-danger px-3 py-1.5 rounded-xl bg-red-50 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-900/40 text-xs font-semibold text-red-600 dark:text-red-400 border border-red-200/70 dark:border-red-900/40 transition-colors" type="button" title="Clear selection">Clear</button>
               <div class="h-4 w-px bg-slate-200 dark:bg-slate-800 mx-0.5 hidden sm:block"></div>
               <button id="btnRotateAllCw" class="btn-chip px-2.5 py-1.5 rounded-xl bg-slate-100/80 dark:bg-slate-900/80 hover:bg-slate-200/80 dark:hover:bg-slate-800 text-xs font-semibold text-on-surface dark:text-slate-200 border border-slate-200/70 dark:border-slate-800 transition-colors inline-flex items-center gap-1" type="button" title="Rotate all pages 90° clockwise">
-                <span class="material-symbols-outlined text-[15px]">rotate_right</span>
+                <svg width="15" height="15" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-rotate-cw"></use></svg>
                 <span class="hidden sm:inline">Rotate All</span>
               </button>
               <button id="btnRotateAllCcw" class="btn-chip px-2 py-1.5 rounded-xl bg-slate-100/80 dark:bg-slate-900/80 hover:bg-slate-200/80 dark:hover:bg-slate-800 text-xs font-semibold text-on-surface dark:text-slate-200 border border-slate-200/70 dark:border-slate-800 transition-colors inline-flex items-center" type="button" title="Rotate all pages 90° counter-clockwise">
-                <span class="material-symbols-outlined text-[15px]">rotate_left</span>
+                <svg width="15" height="15" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-rotate-ccw"></use></svg>
               </button>
             </div>
           </div>
 
           <!-- Live Summary Banner -->
           <div id="removeSummaryBanner" class="page-summary-banner w-full bg-slate-100/70 dark:bg-slate-900/70 rounded-xl px-4 py-2.5 text-xs text-slate-600 dark:text-slate-400 border border-slate-200/70 dark:border-slate-800 mb-4 flex items-center gap-2">
-            <span class="material-symbols-outlined text-[16px] text-rose-500">info</span>
+            <svg width="16" height="16" class="w-4 h-4 shrink-0 text-rose-500" aria-hidden="true"><use href="#lucide-info"></use></svg>
             <span id="removeSummaryText">Click on any page thumbnail below or type page numbers above.</span>
           </div>
 
@@ -966,7 +949,7 @@
               <div class="output-filename-group flex flex-col gap-1.5">
                 <label for="removeOutputFilename" class="filename-label text-xs text-slate-muted dark:text-slate-400 font-semibold">Output File Name:</label>
                 <div class="filename-input-wrapper flex items-center bg-slate-100/80 dark:bg-slate-900/80 rounded-xl overflow-hidden border border-slate-200/80 dark:border-slate-800 focus-within:ring-2 focus-within:ring-rose-500 transition-all">
-                  <span class="material-symbols-outlined text-slate-muted dark:text-slate-400 text-[18px] pl-3">description</span>
+                  <span class="pl-3 flex items-center shrink-0"><svg width="18" height="18" class="w-5 h-5 shrink-0 text-slate-muted dark:text-slate-400" aria-hidden="true"><use href="#lucide-file-text"></use></svg></span>
                   <input type="text" id="removeOutputFilename" class="input-text bg-transparent px-2.5 py-2 text-sm text-on-surface dark:text-white font-semibold focus:outline-none w-48" placeholder="document_pages_removed" value="document_pages_removed">
                   <span class="file-extension bg-slate-200/70 dark:bg-slate-800 px-3 py-2 text-xs text-on-surface-variant dark:text-slate-300 font-mono font-bold">.pdf</span>
                 </div>
@@ -975,7 +958,7 @@
 
             <div class="merge-button-wrapper flex items-center justify-end shrink-0">
               <button id="executeRemoveBtn" class="btn btn-danger btn-lg btn-shimmer w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-full bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-500 hover:to-rose-600 text-white text-sm font-bold shadow-lg shadow-rose-500/25 hover:shadow-rose-500/40 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200" type="button">
-                <span class="material-symbols-outlined text-[20px]">delete_forever</span>
+                <svg width="20" height="20" class="w-5 h-5 shrink-0" aria-hidden="true"><use href="#lucide-trash-2"></use></svg>
                 <span>Delete Selected Pages &amp; Save</span>
                 <span class="shortcut-badge px-2 py-0.5 rounded-md bg-white/20 text-white text-[11px] ml-1 font-mono tracking-tight font-medium">⌘↵</span>
               </button>
@@ -1000,7 +983,7 @@
           <div id="removeResultCard" class="result-card hidden w-full bg-emerald-tint dark:bg-emerald-950/20 rounded-xl p-5 shadow-sm border border-emerald-200 dark:border-emerald-800/50 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-6">
             <div class="flex items-center gap-3">
               <div class="result-icon w-10 h-10 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
-                <span class="material-symbols-outlined text-[24px]">task_alt</span>
+                <svg width="24" height="24" class="w-6 h-6 shrink-0" aria-hidden="true"><use href="#lucide-check-circle"></use></svg>
               </div>
               <div class="result-details">
                 <h3 class="result-title text-sm font-bold text-emerald-800 dark:text-emerald-300">Pages Removed Successfully!</h3>
@@ -1009,23 +992,23 @@
             </div>
             <div class="result-actions flex items-center gap-2 flex-wrap">
               <a id="removeDownloadBtn" class="btn btn-success inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-emerald-600 text-white text-xs font-semibold shadow hover:bg-emerald-700 transition-all" download="document_pages_removed.pdf">
-                <span class="material-symbols-outlined text-[16px]">download</span>
+                <svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-download"></use></svg>
                 <span>Download PDF</span>
               </a>
               <button id="removePreviewBtn" class="btn btn-secondary inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white dark:bg-slate-800 text-on-surface dark:text-slate-200 text-xs font-semibold shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700 transition-all border border-slate-200 dark:border-slate-700" type="button">
-                <span class="material-symbols-outlined text-[16px]">visibility</span>
+                <svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-eye"></use></svg>
                 <span>Preview</span>
               </button>
               <button type="button" id="removeShareBtn" class="btn btn-secondary btn-share-pdf hidden inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white dark:bg-slate-800 text-on-surface dark:text-slate-200 text-xs font-semibold shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700 transition-all border border-slate-200 dark:border-slate-700" title="Share PDF via WhatsApp, Gmail, Slack, AirDrop">
-                <span class="material-symbols-outlined text-[16px]">share</span>
+                <svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-share-2"></use></svg>
                 <span>Share</span>
               </button>
               <button type="button" id="removeSendToCompressBtn" class="btn btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-slate-100/80 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-xs font-semibold text-on-surface dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 transition-colors" title="Send output PDF directly to Compress PDF tool">
-                <span class="material-symbols-outlined text-[15px] text-amber-500">compress</span>
+                <svg width="15" height="15" class="w-4 h-4 shrink-0 text-amber-500" aria-hidden="true"><use href="#lucide-minimize-2"></use></svg>
                 <span>Compress</span>
               </button>
               <button type="button" id="removeSendToSplitBtn" class="btn btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-slate-100/80 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-xs font-semibold text-on-surface dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 transition-colors" title="Send output PDF directly to Split PDF tool">
-                <span class="material-symbols-outlined text-[15px] text-orange-500">call_split</span>
+                <svg width="15" height="15" class="w-4 h-4 shrink-0 text-orange-500" aria-hidden="true"><use href="#lucide-split"></use></svg>
                 <span>Split</span>
               </button>
             </div>
@@ -1036,17 +1019,16 @@
       <!-- ============================================== -->
       <!-- TAB 3: SLIDES TO A4 HANDOUT VIEW               -->
       <!-- ============================================== -->
-      <div id="slidesTabView" class="tab-view hidden">
+      <div id="slidesTabView" class="tab-view hidden" role="tabpanel" aria-labelledby="tabSlidesBtn">
         <!-- Presentation Upload Drop Zone -->
         <section class="dropzone-section mb-6" id="slidesDropzoneSection">
           <div id="slidesDropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload Presentation PDF or browse from your device">
             <!-- Ambient subtle Blue Glow Backdrop -->
-            <div class="dropzone-ambient-orb blur-3xl pointer-events-none"></div>
             <input type="file" id="slidesFileInput" accept=".pdf,application/pdf" class="file-input-hidden hidden" aria-label="Select presentation PDF to format as A4 handout">
             <div class="dropzone-content">
               <!-- Floating Upload Orb -->
               <div class="dropzone-icon-box">
-                <span class="material-symbols-outlined text-[32px]">view_agenda</span>
+                <svg width="32" height="32" class="w-8 h-8 shrink-0" aria-hidden="true"><use href="#lucide-layers"></use></svg>
               </div>
               <h2 class="dropzone-title">
                 <span class="drop-text-desktop">Upload Presentation PDF</span>
@@ -1076,8 +1058,8 @@
                 <p id="slidesFileSubtext" class="loaded-file-sub text-xs text-slate-muted dark:text-slate-400">15 slides &bull; 2.5 MB</p>
               </div>
             </div>
-            <button id="slidesChangeFileBtn" class="btn btn-secondary inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-100/80 dark:bg-slate-900/80 hover:bg-slate-200/80 dark:hover:bg-slate-800 text-on-surface dark:text-slate-200 text-xs font-semibold border border-slate-200/80 dark:border-slate-800 transition-colors shrink-0">
-              <span class="material-symbols-outlined text-[16px]">sync</span>
+            <button type="button" id="slidesChangeFileBtn" class="btn btn-secondary inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-100/80 dark:bg-slate-900/80 hover:bg-slate-200/80 dark:hover:bg-slate-800 text-on-surface dark:text-slate-200 text-xs font-semibold border border-slate-200/80 dark:border-slate-800 transition-colors shrink-0">
+              <svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-refresh-cw"></use></svg>
               <span>Change File</span>
             </button>
           </div>
@@ -1088,7 +1070,7 @@
               <div class="flex items-center gap-4 flex-wrap">
                 <div class="setting-item flex items-center gap-2">
                   <label for="slidesPerLayoutSelect" class="setting-label text-xs font-bold text-slate-muted dark:text-slate-400 flex items-center gap-1.5">
-                    <span class="material-symbols-outlined text-[18px] text-blue-500">grid_view</span>
+                    <svg width="18" height="18" class="w-5 h-5 shrink-0 text-blue-500" aria-hidden="true"><use href="#lucide-grid"></use></svg>
                     Layout:
                   </label>
                   <select id="slidesPerLayoutSelect" class="select-dropdown bg-slate-100/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs font-semibold text-on-surface dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer">
@@ -1103,7 +1085,7 @@
                 <!-- Margin Presets (Like MS Word) -->
                 <div class="setting-item flex items-center gap-2">
                   <label for="marginSelect" class="setting-label text-xs font-bold text-slate-muted dark:text-slate-400 flex items-center gap-1.5">
-                    <span class="material-symbols-outlined text-[18px] text-blue-500">crop_free</span>
+                    <svg width="18" height="18" class="w-5 h-5 shrink-0 text-blue-500" aria-hidden="true"><use href="#lucide-crop-free"></use></svg>
                     Margins:
                   </label>
                   <select id="marginSelect" class="select-dropdown bg-slate-100/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs font-semibold text-on-surface dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer">
@@ -1129,7 +1111,7 @@
 
             <!-- Calculation Summary Banner -->
             <div id="slidesCalcBanner" class="slides-calc-banner w-full bg-blue-50/80 dark:bg-blue-950/40 text-blue-800 dark:text-blue-300 rounded-xl px-4 py-2.5 text-xs font-semibold border border-blue-200/70 dark:border-blue-900/50 flex items-center gap-2">
-              <span class="material-symbols-outlined text-[16px] text-blue-600 dark:text-blue-400">analytics</span>
+              <svg width="16" height="16" class="w-4 h-4 shrink-0 text-blue-600 dark:text-blue-400" aria-hidden="true"><use href="#lucide-analytics"></use></svg>
               <span id="slidesCalcText">📊 15 slides will fit onto 5 A4 pages (3 slides per page).</span>
             </div>
           </div>
@@ -1153,7 +1135,7 @@
               <div class="output-filename-group flex flex-col gap-1.5">
                 <label for="slidesOutputFilename" class="filename-label text-xs text-slate-muted dark:text-slate-400 font-semibold">Output File Name:</label>
                 <div class="filename-input-wrapper flex items-center bg-slate-100/80 dark:bg-slate-900/80 rounded-xl overflow-hidden border border-slate-200/80 dark:border-slate-800 focus-within:ring-2 focus-within:ring-blue-500 transition-all">
-                  <span class="material-symbols-outlined text-slate-muted dark:text-slate-400 text-[18px] pl-3">description</span>
+                  <span class="pl-3 flex items-center shrink-0"><svg width="18" height="18" class="w-5 h-5 shrink-0 text-slate-muted dark:text-slate-400" aria-hidden="true"><use href="#lucide-file-text"></use></svg></span>
                   <input type="text" id="slidesOutputFilename" class="input-text bg-transparent px-2.5 py-2 text-sm text-on-surface dark:text-white font-semibold focus:outline-none w-48" placeholder="presentation_A4_handout" value="presentation_A4_handout">
                   <span class="file-extension bg-slate-200/70 dark:bg-slate-800 px-3 py-2 text-xs text-on-surface-variant dark:text-slate-300 font-mono font-bold">.pdf</span>
                 </div>
@@ -1162,7 +1144,7 @@
 
             <div class="merge-button-wrapper flex items-center justify-end shrink-0">
               <button id="executeSlidesBtn" class="btn btn-primary btn-lg btn-shimmer w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-full bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 text-white text-sm font-bold shadow-lg shadow-blue-500/25 hover:shadow-blue-500/40 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200" type="button">
-                <span class="material-symbols-outlined text-[20px]">layers</span>
+                <svg width="20" height="20" class="w-5 h-5 shrink-0" aria-hidden="true"><use href="#lucide-layers"></use></svg>
                 <span>Generate 3-Slide A4 PDF</span>
                 <span class="shortcut-badge px-2 py-0.5 rounded-md bg-white/20 text-white text-[11px] ml-1 font-mono tracking-tight font-medium">⌘↵</span>
               </button>
@@ -1187,7 +1169,7 @@
           <div id="slidesResultCard" class="result-card hidden w-full bg-emerald-tint dark:bg-emerald-950/20 rounded-xl p-5 shadow-sm border border-emerald-200 dark:border-emerald-800/50 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-6">
             <div class="flex items-center gap-3">
               <div class="result-icon w-10 h-10 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
-                <span class="material-symbols-outlined text-[24px]">task_alt</span>
+                <svg width="24" height="24" class="w-6 h-6 shrink-0" aria-hidden="true"><use href="#lucide-check-circle"></use></svg>
               </div>
               <div class="result-details">
                 <h3 class="result-title text-sm font-bold text-emerald-800 dark:text-emerald-300">A4 Handout Generated!</h3>
@@ -1196,19 +1178,19 @@
             </div>
             <div class="result-actions flex items-center gap-2 flex-wrap">
               <a id="slidesDownloadBtn" class="btn btn-success inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-emerald-600 text-white text-xs font-semibold shadow hover:bg-emerald-700 transition-all" download="presentation_A4_handout.pdf">
-                <span class="material-symbols-outlined text-[16px]">download</span>
+                <svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-download"></use></svg>
                 <span>Download A4 PDF</span>
               </a>
               <button id="slidesPreviewBtn" class="btn btn-secondary inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white dark:bg-slate-800 text-on-surface dark:text-slate-200 text-xs font-semibold shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700 transition-all border border-slate-200 dark:border-slate-700" type="button">
-                <span class="material-symbols-outlined text-[16px]">visibility</span>
+                <svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-eye"></use></svg>
                 <span>Preview</span>
               </button>
               <button type="button" id="slidesShareBtn" class="btn btn-secondary btn-share-pdf hidden inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white dark:bg-slate-800 text-on-surface dark:text-slate-200 text-xs font-semibold shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700 transition-all border border-slate-200 dark:border-slate-700" title="Share PDF via WhatsApp, Gmail, Slack, AirDrop">
-                <span class="material-symbols-outlined text-[16px]">share</span>
+                <svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-share-2"></use></svg>
                 <span>Share</span>
               </button>
               <button type="button" id="slidesSendToInvertBtn" class="btn btn-secondary btn-flow-jump inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white dark:bg-slate-800 text-on-surface dark:text-slate-200 text-xs font-semibold shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700 transition-all border border-slate-200 dark:border-slate-700" title="Send this handout PDF directly to Color Inverter to save ink before printing">
-                <span class="material-symbols-outlined text-[16px]">contrast</span>
+                <svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-contrast"></use></svg>
                 <span>Invert for Printing</span>
               </button>
             </div>
@@ -1219,17 +1201,16 @@
       <!-- ============================================== -->
       <!-- TAB 4: INVERT COLORS VIEW                      -->
       <!-- ============================================== -->
-      <div id="invertTabView" class="tab-view hidden">
+      <div id="invertTabView" class="tab-view hidden" role="tabpanel" aria-labelledby="tabInvertBtn">
         <!-- Invert Upload Drop Zone -->
         <section class="dropzone-section mb-6" id="invertDropzoneSection">
           <div id="invertDropzone" class="dropzone" tabindex="0" role="button" aria-label="Select a PDF to Invert Colors or browse from your device">
             <!-- Ambient subtle Purple Glow Backdrop -->
-            <div class="dropzone-ambient-orb blur-3xl pointer-events-none"></div>
             <input type="file" id="invertFileInput" accept=".pdf,application/pdf" class="file-input-hidden hidden" aria-label="Select PDF file to invert colors">
             <div class="dropzone-content">
               <!-- Floating Upload Orb -->
               <div class="dropzone-icon-box">
-                <span class="material-symbols-outlined text-[32px]">contrast</span>
+                <svg width="32" height="32" class="w-8 h-8 shrink-0" aria-hidden="true"><use href="#lucide-contrast"></use></svg>
               </div>
               <h2 class="dropzone-title">
                 <span class="drop-text-desktop">Select a PDF to Invert Colors</span>
@@ -1259,8 +1240,8 @@
                 <p id="invertFileSubtext" class="loaded-file-sub text-xs text-slate-muted dark:text-slate-400">10 pages &bull; 2.1 MB</p>
               </div>
             </div>
-            <button id="invertChangeFileBtn" class="btn btn-secondary inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-100/80 dark:bg-slate-900/80 hover:bg-slate-200/80 dark:hover:bg-slate-800 text-on-surface dark:text-slate-200 text-xs font-semibold border border-slate-200/80 dark:border-slate-800 transition-colors shrink-0">
-              <span class="material-symbols-outlined text-[16px]">sync</span>
+            <button type="button" id="invertChangeFileBtn" class="btn btn-secondary inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-100/80 dark:bg-slate-900/80 hover:bg-slate-200/80 dark:hover:bg-slate-800 text-on-surface dark:text-slate-200 text-xs font-semibold border border-slate-200/80 dark:border-slate-800 transition-colors shrink-0">
+              <svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-refresh-cw"></use></svg>
               <span>Change File</span>
             </button>
           </div>
@@ -1269,7 +1250,7 @@
           <div class="options-card w-full bg-surface-container-lowest/80 dark:bg-[#131b2e]/80 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm mb-4">
             <div class="options-card-header mb-4 pb-3 border-b border-slate-200/80 dark:border-slate-800">
               <h3 class="options-title text-sm font-bold text-on-surface dark:text-white flex items-center gap-2">
-                <span class="material-symbols-outlined text-[18px] text-purple-500">palette</span>
+                <svg width="18" height="18" class="w-5 h-5 shrink-0 text-purple-500" aria-hidden="true"><use href="#lucide-palette"></use></svg>
                 Select Ink Saver Style
               </h3>
               <span class="options-subtitle text-xs text-slate-muted dark:text-slate-400">Choose how dark presentation slides should be converted for printing</span>
@@ -1372,9 +1353,9 @@
                   <button type="button" class="toggle-pill-btn active px-3 py-1.5 rounded-lg text-xs font-bold bg-purple-600 text-white shadow-sm transition-colors" id="btnShowInverted">🖨️ Inverted Print-Ready</button>
                 </div>
                 <div class="preview-page-nav flex items-center gap-2">
-                  <button id="invertPrevPageBtn" class="btn btn-sm btn-secondary px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-900 text-on-surface dark:text-slate-200 border border-slate-200 dark:border-slate-800" title="Previous Page" disabled>&larr;</button>
+                  <button type="button" id="invertPrevPageBtn" class="btn btn-sm btn-secondary px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-900 text-on-surface dark:text-slate-200 border border-slate-200 dark:border-slate-800" title="Previous Page" disabled>&larr;</button>
                   <span id="invertPageNavText" class="preview-page-indicator text-xs font-semibold text-slate-muted dark:text-slate-400 min-w-[70px] text-center">Page 1 of 1</span>
-                  <button id="invertNextPageBtn" class="btn btn-sm btn-secondary px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-900 text-on-surface dark:text-slate-200 border border-slate-200 dark:border-slate-800" title="Next Page" disabled>&rarr;</button>
+                  <button type="button" id="invertNextPageBtn" class="btn btn-sm btn-secondary px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-900 text-on-surface dark:text-slate-200 border border-slate-200 dark:border-slate-800" title="Next Page" disabled>&rarr;</button>
                 </div>
               </div>
 
@@ -1396,15 +1377,15 @@
             <div class="output-filename-wrapper flex flex-col gap-1.5">
               <label for="invertOutputFilename" class="filename-label text-xs text-slate-muted dark:text-slate-400 font-semibold">Save As:</label>
               <div class="input-with-extension flex items-center bg-slate-100/80 dark:bg-slate-900/80 rounded-xl overflow-hidden border border-slate-200/80 dark:border-slate-800 focus-within:ring-2 focus-within:ring-purple-500 transition-all">
-                <span class="material-symbols-outlined text-slate-muted dark:text-slate-400 text-[18px] pl-3">description</span>
-                <input type="text" id="invertOutputFilename" class="filename-input bg-transparent px-2.5 py-2 text-sm text-on-surface dark:text-white font-semibold focus:outline-none w-48" value="document_inverted.pdf" placeholder="document_inverted">
+                <span class="pl-3 flex items-center shrink-0"><svg width="18" height="18" class="w-5 h-5 shrink-0 text-slate-muted dark:text-slate-400" aria-hidden="true"><use href="#lucide-file-text"></use></svg></span>
+                <input type="text" id="invertOutputFilename" class="filename-input bg-transparent px-2.5 py-2 text-sm text-on-surface dark:text-white font-semibold focus:outline-none w-48" value="document_inverted" placeholder="document_inverted">
                 <span class="file-extension bg-slate-200/70 dark:bg-slate-800 px-3 py-2 text-xs text-on-surface-variant dark:text-slate-300 font-mono font-bold">.pdf</span>
               </div>
             </div>
 
             <div class="merge-button-wrapper flex items-center justify-end shrink-0">
               <button id="executeInvertBtn" class="btn btn-primary btn-lg btn-shimmer w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-full bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-500 hover:to-purple-600 text-white text-sm font-bold shadow-lg shadow-purple-500/25 hover:shadow-purple-500/40 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200" type="button">
-                <span class="material-symbols-outlined text-[20px]">invert_colors</span>
+                <svg width="20" height="20" class="w-5 h-5 shrink-0" aria-hidden="true"><use href="#lucide-sun-moon"></use></svg>
                 <span>Invert &amp; Export PDF</span>
                 <span class="shortcut-badge px-2 py-0.5 rounded-md bg-white/20 text-white text-[11px] ml-1 font-mono tracking-tight font-medium">⌘↵</span>
               </button>
@@ -1429,7 +1410,7 @@
           <div id="invertResultCard" class="result-card hidden w-full bg-emerald-tint dark:bg-emerald-950/20 rounded-xl p-5 shadow-sm border border-emerald-200 dark:border-emerald-800/50 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-6">
             <div class="flex items-center gap-3">
               <div class="result-icon w-10 h-10 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
-                <span class="material-symbols-outlined text-[24px]">task_alt</span>
+                <svg width="24" height="24" class="w-6 h-6 shrink-0" aria-hidden="true"><use href="#lucide-check-circle"></use></svg>
               </div>
               <div class="result-details">
                 <h3 class="result-title text-sm font-bold text-emerald-800 dark:text-emerald-300">Inversion Complete!</h3>
@@ -1438,15 +1419,15 @@
             </div>
             <div class="result-actions flex items-center gap-2 flex-wrap">
               <a id="invertDownloadBtn" class="btn btn-success inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-emerald-600 text-white text-xs font-semibold shadow hover:bg-emerald-700 transition-all" download="document_inverted.pdf">
-                <span class="material-symbols-outlined text-[16px]">download</span>
+                <svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-download"></use></svg>
                 <span>Download Inverted PDF</span>
               </a>
               <button id="invertPreviewBtn" class="btn btn-secondary inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white dark:bg-slate-800 text-on-surface dark:text-slate-200 text-xs font-semibold shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700 transition-all border border-slate-200 dark:border-slate-700" type="button">
-                <span class="material-symbols-outlined text-[16px]">visibility</span>
+                <svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-eye"></use></svg>
                 <span>Preview</span>
               </button>
               <button type="button" id="invertShareBtn" class="btn btn-secondary btn-share-pdf hidden inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white dark:bg-slate-800 text-on-surface dark:text-slate-200 text-xs font-semibold shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700 transition-all border border-slate-200 dark:border-slate-700" title="Share PDF via WhatsApp, Gmail, Slack, AirDrop">
-                <span class="material-symbols-outlined text-[16px]">share</span>
+                <svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-share-2"></use></svg>
                 <span>Share</span>
               </button>
             </div>
@@ -1457,17 +1438,16 @@
       <!-- ============================================== -->
       <!-- TAB 5: COMPRESS PDF VIEW                       -->
       <!-- ============================================== -->
-      <div id="compressTabView" class="tab-view hidden">
+      <div id="compressTabView" class="tab-view hidden" role="tabpanel" aria-labelledby="tabCompressBtn">
         <!-- Upload Drop Zone -->
         <section class="dropzone-section mb-6">
           <div id="compressDropzone" class="dropzone" tabindex="0" role="button" aria-label="Drop PDF to Compress or browse from your device">
             <!-- Ambient subtle Emerald Glow Backdrop -->
-            <div class="dropzone-ambient-orb blur-3xl pointer-events-none"></div>
             <input type="file" id="compressFileInput" accept=".pdf,application/pdf" class="file-input-hidden hidden" aria-label="Select PDF file to compress">
             <div class="dropzone-content">
               <!-- Floating Upload Orb -->
               <div class="dropzone-icon-box">
-                <span class="material-symbols-outlined text-[32px]">compress</span>
+                <svg width="32" height="32" class="w-8 h-8 shrink-0" aria-hidden="true"><use href="#lucide-minimize-2"></use></svg>
               </div>
               <h2 class="dropzone-title">
                 <span class="drop-text-desktop">Drop PDF to Compress</span>
@@ -1500,8 +1480,8 @@
                 </p>
               </div>
             </div>
-            <button id="compressChangeFileBtn" class="btn btn-secondary inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-100/80 dark:bg-slate-900/80 hover:bg-slate-200/80 dark:hover:bg-slate-800 text-on-surface dark:text-slate-200 text-xs font-semibold border border-slate-200/80 dark:border-slate-800 transition-colors shrink-0">
-              <span class="material-symbols-outlined text-[16px]">sync</span>
+            <button type="button" id="compressChangeFileBtn" class="btn btn-secondary inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-100/80 dark:bg-slate-900/80 hover:bg-slate-200/80 dark:hover:bg-slate-800 text-on-surface dark:text-slate-200 text-xs font-semibold border border-slate-200/80 dark:border-slate-800 transition-colors shrink-0">
+              <svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-refresh-cw"></use></svg>
               <span>Change File</span>
             </button>
           </div>
@@ -1510,7 +1490,7 @@
           <div class="options-card w-full bg-surface-container-lowest/80 dark:bg-[#131b2e]/80 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm mb-4">
             <div class="options-card-header mb-4 pb-3 border-b border-slate-200/80 dark:border-slate-800">
               <h3 class="options-title text-sm font-bold text-on-surface dark:text-white flex items-center gap-2">
-                <span class="material-symbols-outlined text-[18px] text-emerald-500">tune</span>
+                <svg width="18" height="18" class="w-5 h-5 shrink-0 text-emerald-500" aria-hidden="true"><use href="#lucide-sliders"></use></svg>
                 Select Compression Level
               </h3>
               <span class="options-subtitle text-xs text-slate-muted dark:text-slate-400">Choose how aggressively you want to reduce the file size</span>
@@ -1559,7 +1539,7 @@
 
             <!-- Dynamic Compression Preset Description -->
             <div id="compressHintText" class="text-xs text-slate-muted dark:text-slate-400 mt-2 mb-3 px-3.5 py-2 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/40 border border-emerald-100/70 dark:border-emerald-900/40">
-              💎 <strong>Lossless Mode Active:</strong> Compresses internal syntax &amp; dictionary cross-references without modifying any image pixels. Ideal for official, legal, and vector documents.
+              🎯 <strong>Visually Lossless Active:</strong> Resamples oversized scans &amp; images to ~180 DPI with high-fidelity encoding. 100% sharp text with 60%–80% size savings!
             </div>
 
             <!-- Live Dynamic Savings Meter -->
@@ -1570,7 +1550,7 @@
                   <span id="meterOrigSize" class="meter-val text-sm font-bold text-on-surface dark:text-white">0 MB</span>
                 </div>
                 <div class="savings-meter-arrow text-slate-400 dark:text-slate-500">
-                  <span class="material-symbols-outlined text-[20px]">arrow_forward</span>
+                  <svg width="20" height="20" class="w-5 h-5 shrink-0" aria-hidden="true"><use href="#lucide-arrow-right"></use></svg>
                 </div>
                 <div class="savings-meter-item highlight flex flex-col">
                   <span class="meter-label text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">Estimated Output</span>
@@ -1593,9 +1573,9 @@
               <div class="preview-toolbar flex items-center justify-between gap-3 mb-2 px-1">
                 <span class="preview-title text-xs font-bold text-on-surface dark:text-white" id="compressPreviewBadgeText">Simulated Output Quality</span>
                 <div class="preview-page-nav flex items-center gap-2">
-                  <button id="compressPrevPageBtn" class="btn btn-sm btn-secondary px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100/80 dark:bg-slate-900/80 text-on-surface dark:text-slate-200 border border-slate-200/80 dark:border-slate-800" title="Previous Page" disabled>&larr;</button>
+                  <button type="button" id="compressPrevPageBtn" class="btn btn-sm btn-secondary px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100/80 dark:bg-slate-900/80 text-on-surface dark:text-slate-200 border border-slate-200/80 dark:border-slate-800" title="Previous Page" disabled>&larr;</button>
                   <span id="compressPageNavText" class="preview-page-indicator text-xs font-semibold text-slate-muted dark:text-slate-400 min-w-[70px] text-center">Page 1 of 1</span>
-                  <button id="compressNextPageBtn" class="btn btn-sm btn-secondary px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100/80 dark:bg-slate-900/80 text-on-surface dark:text-slate-200 border border-slate-200/80 dark:border-slate-800" title="Next Page" disabled>&rarr;</button>
+                  <button type="button" id="compressNextPageBtn" class="btn btn-sm btn-secondary px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100/80 dark:bg-slate-900/80 text-on-surface dark:text-slate-200 border border-slate-200/80 dark:border-slate-800" title="Next Page" disabled>&rarr;</button>
                 </div>
               </div>
               <div class="single-preview-canvas-wrap flex justify-center items-center min-h-[200px] bg-slate-100/60 dark:bg-slate-900/60 rounded-xl p-3 border border-slate-200/60 dark:border-slate-800 relative">
@@ -1613,15 +1593,15 @@
             <div class="output-filename-wrapper flex flex-col gap-1.5">
               <label for="compressOutputFilename" class="filename-label text-xs text-slate-muted dark:text-slate-400 font-semibold">Save As:</label>
               <div class="input-with-extension flex items-center bg-slate-100/80 dark:bg-slate-900/80 rounded-xl overflow-hidden border border-slate-200/80 dark:border-slate-800 focus-within:ring-2 focus-within:ring-emerald-500 transition-all">
-                <span class="material-symbols-outlined text-slate-muted dark:text-slate-400 text-[18px] pl-3">description</span>
-                <input type="text" id="compressOutputFilename" class="filename-input bg-transparent px-2.5 py-2 text-sm text-on-surface dark:text-white font-semibold focus:outline-none w-48" value="document_compressed.pdf" placeholder="document_compressed">
+                <span class="pl-3 flex items-center shrink-0"><svg width="18" height="18" class="w-5 h-5 shrink-0 text-slate-muted dark:text-slate-400" aria-hidden="true"><use href="#lucide-file-text"></use></svg></span>
+                <input type="text" id="compressOutputFilename" class="filename-input bg-transparent px-2.5 py-2 text-sm text-on-surface dark:text-white font-semibold focus:outline-none w-48" value="document_compressed" placeholder="document_compressed">
                 <span class="file-extension bg-slate-200/70 dark:bg-slate-800 px-3 py-2 text-xs text-on-surface-variant dark:text-slate-300 font-mono font-bold">.pdf</span>
               </div>
             </div>
 
             <div class="merge-button-wrapper flex items-center justify-end shrink-0">
               <button id="executeCompressBtn" class="btn btn-primary btn-lg btn-shimmer w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-full bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-500 hover:to-emerald-600 text-white text-sm font-bold shadow-lg shadow-emerald-500/25 hover:shadow-emerald-500/40 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200" type="button">
-                <span class="material-symbols-outlined text-[20px]">compress</span>
+                <svg width="20" height="20" class="w-5 h-5 shrink-0" aria-hidden="true"><use href="#lucide-minimize-2"></use></svg>
                 <span>Compress PDF Now</span>
                 <span class="shortcut-badge px-2 py-0.5 rounded-md bg-white/20 text-white text-[11px] ml-1 font-mono tracking-tight font-medium">⌘↵</span>
               </button>
@@ -1646,7 +1626,7 @@
           <div id="compressResultCard" class="result-card hidden w-full bg-emerald-tint dark:bg-emerald-950/20 rounded-xl p-5 shadow-sm border border-emerald-200 dark:border-emerald-800/50 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-6">
             <div class="flex items-center gap-3">
               <div class="result-icon w-10 h-10 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
-                <span class="material-symbols-outlined text-[24px]">task_alt</span>
+                <svg width="24" height="24" class="w-6 h-6 shrink-0" aria-hidden="true"><use href="#lucide-check-circle"></use></svg>
               </div>
               <div class="result-details">
                 <h3 class="result-title text-sm font-bold text-emerald-800 dark:text-emerald-300">Compression Complete!</h3>
@@ -1670,15 +1650,15 @@
             </div>
             <div class="result-actions flex items-center gap-2 flex-wrap">
               <a id="compressDownloadBtn" class="btn btn-success inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-emerald-600 text-white text-xs font-semibold shadow hover:bg-emerald-700 transition-all" download="document_compressed.pdf">
-                <span class="material-symbols-outlined text-[16px]">download</span>
+                <svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-download"></use></svg>
                 <span>Download Compressed PDF</span>
               </a>
               <button id="compressPreviewBtn" class="btn btn-secondary inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white dark:bg-slate-800 text-on-surface dark:text-slate-200 text-xs font-semibold shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700 transition-all border border-slate-200 dark:border-slate-700" type="button">
-                <span class="material-symbols-outlined text-[16px]">visibility</span>
+                <svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-eye"></use></svg>
                 <span>Preview</span>
               </button>
               <button type="button" id="compressShareBtn" class="btn btn-secondary btn-share-pdf hidden inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white dark:bg-slate-800 text-on-surface dark:text-slate-200 text-xs font-semibold shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700 transition-all border border-slate-200 dark:border-slate-700" title="Share PDF via WhatsApp, Gmail, Slack, AirDrop">
-                <span class="material-symbols-outlined text-[16px]">share</span>
+                <svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-share-2"></use></svg>
                 <span>Share</span>
               </button>
             </div>
@@ -1689,17 +1669,16 @@
       <!-- ============================================== -->
       <!-- TAB 6: IMAGE TO PDF VIEW                       -->
       <!-- ============================================== -->
-      <div id="imagesTabView" class="tab-view hidden">
+      <div id="imagesTabView" class="tab-view hidden" role="tabpanel" aria-labelledby="tabImagesBtn">
         <!-- Upload Drop Zone -->
         <section class="dropzone-section mb-6" id="imagesDropzoneSection">
           <div id="imagesDropzone" class="dropzone" tabindex="0" role="button" aria-label="Drop your image files here or browse from your device">
             <!-- Ambient subtle Teal Glow Backdrop -->
-            <div class="dropzone-ambient-orb blur-3xl pointer-events-none"></div>
             <input type="file" id="imagesFileInput" multiple accept="image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp" class="file-input-hidden hidden" aria-label="Select image files to convert to PDF">
             <div class="dropzone-content">
               <!-- Floating Upload Orb -->
               <div class="dropzone-icon-box">
-                <span class="material-symbols-outlined text-[32px]">photo_library</span>
+                <svg width="32" height="32" class="w-8 h-8 shrink-0" aria-hidden="true"><use href="#lucide-file-image"></use></svg>
               </div>
               <h2 class="dropzone-title">
                 <span class="drop-text-desktop">Drop your image files here</span>
@@ -1731,16 +1710,16 @@
               </div>
             </div>
             <div class="toolbar-right flex items-center gap-2 flex-wrap">
-              <button id="imagesRotateAllBtn" class="btn btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100/80 dark:bg-slate-900/80 hover:bg-slate-200/80 dark:hover:bg-slate-800 text-xs font-semibold text-on-surface dark:text-slate-200 border border-slate-200/80 dark:border-slate-800 transition-colors" title="Rotate all images 90° clockwise">
-                <span class="material-symbols-outlined text-[16px]">rotate_right</span>
+              <button type="button" id="imagesRotateAllBtn" class="btn btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100/80 dark:bg-slate-900/80 hover:bg-slate-200/80 dark:hover:bg-slate-800 text-xs font-semibold text-on-surface dark:text-slate-200 border border-slate-200/80 dark:border-slate-800 transition-colors" title="Rotate all images 90° clockwise">
+                <svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-rotate-cw"></use></svg>
                 <span>Rotate All 90°</span>
               </button>
-              <button id="imagesAddMoreBtn" class="btn btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-50 dark:bg-teal-950/70 text-teal-600 dark:text-teal-300 text-xs font-bold hover:bg-teal-100 dark:hover:bg-teal-900/50 border border-teal-100 dark:border-teal-900/40 transition-colors">
-                <span class="material-symbols-outlined text-[16px]">add</span>
+              <button type="button" id="imagesAddMoreBtn" class="btn btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-50 dark:bg-teal-950/70 text-teal-600 dark:text-teal-300 text-xs font-bold hover:bg-teal-100 dark:hover:bg-teal-900/50 border border-teal-100 dark:border-teal-900/40 transition-colors">
+                <svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-plus"></use></svg>
                 <span>Add Images</span>
               </button>
-              <button id="imagesClearAllBtn" class="btn btn-danger-outline inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 text-xs font-bold hover:bg-red-100 dark:hover:bg-red-900/40 border border-red-100 dark:border-red-900/40 transition-colors" title="Clear all images">
-                <span class="material-symbols-outlined text-[16px]">delete_sweep</span>
+              <button type="button" id="imagesClearAllBtn" class="btn btn-danger-outline inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 text-xs font-bold hover:bg-red-100 dark:hover:bg-red-900/40 border border-red-100 dark:border-red-900/40 transition-colors" title="Clear all images">
+                <svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-trash-2"></use></svg>
                 <span>Clear</span>
               </button>
             </div>
@@ -1820,14 +1799,14 @@
             <div class="action-bar-left flex flex-col gap-1.5">
               <label for="imagesOutputFilename" class="filename-label text-xs text-slate-muted dark:text-slate-400 font-semibold">Output Filename:</label>
               <div class="filename-input-wrapper flex items-center bg-slate-100/80 dark:bg-slate-900/80 rounded-xl overflow-hidden border border-slate-200/80 dark:border-slate-800 focus-within:ring-2 focus-within:ring-teal-500 transition-all">
-                <span class="material-symbols-outlined text-slate-muted dark:text-slate-400 text-[18px] pl-3">description</span>
-                <input type="text" id="imagesOutputFilename" class="filename-input bg-transparent px-2.5 py-2 text-sm text-on-surface dark:text-white font-semibold focus:outline-none w-48" value="converted_images.pdf">
+                <span class="pl-3 flex items-center shrink-0"><svg width="18" height="18" class="w-5 h-5 shrink-0 text-slate-muted dark:text-slate-400" aria-hidden="true"><use href="#lucide-file-text"></use></svg></span>
+                <input type="text" id="imagesOutputFilename" class="filename-input bg-transparent px-2.5 py-2 text-sm text-on-surface dark:text-white font-semibold focus:outline-none w-48" value="converted_images">
                 <span class="filename-ext file-extension bg-slate-200/70 dark:bg-slate-800 px-3 py-2 text-xs text-on-surface-variant dark:text-slate-300 font-mono font-bold">.pdf</span>
               </div>
             </div>
             <div class="action-bar-right merge-button-wrapper flex items-center justify-end shrink-0">
               <button id="executeImagesBtn" class="btn btn-primary btn-lg btn-shimmer w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-full bg-gradient-to-r from-teal-600 to-teal-700 hover:from-teal-500 hover:to-teal-600 text-white text-sm font-bold shadow-lg shadow-teal-500/25 hover:shadow-teal-500/40 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200" type="button">
-                <span class="material-symbols-outlined text-[20px]">picture_as_pdf</span>
+                <svg width="20" height="20" class="w-5 h-5 shrink-0" aria-hidden="true"><use href="#lucide-file-text"></use></svg>
                 <span>Convert to PDF</span>
                 <span class="shortcut-badge px-2 py-0.5 rounded-md bg-white/20 text-white text-[11px] ml-1 font-mono tracking-tight font-medium">⌘↵</span>
               </button>
@@ -1852,7 +1831,7 @@
           <div id="imagesResultCard" class="result-card hidden w-full bg-emerald-tint dark:bg-emerald-950/20 rounded-xl p-5 shadow-sm border border-emerald-200 dark:border-emerald-800/50 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-6">
             <div class="flex items-center gap-3">
               <div class="result-icon w-10 h-10 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
-                <span class="material-symbols-outlined text-[24px]">task_alt</span>
+                <svg width="24" height="24" class="w-6 h-6 shrink-0" aria-hidden="true"><use href="#lucide-check-circle"></use></svg>
               </div>
               <div class="result-details">
                 <h3 class="result-title text-sm font-bold text-emerald-800 dark:text-emerald-300">PDF Created Successfully!</h3>
@@ -1861,19 +1840,19 @@
             </div>
             <div class="result-actions flex items-center gap-2 flex-wrap">
               <a id="imagesDownloadBtn" class="btn btn-success inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-emerald-600 text-white text-xs font-semibold shadow hover:bg-emerald-700 transition-all" download="converted_images.pdf">
-                <span class="material-symbols-outlined text-[16px]">download</span>
+                <svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-download"></use></svg>
                 <span>Download PDF</span>
               </a>
               <button id="imagesPreviewBtn" class="btn btn-secondary inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white dark:bg-slate-800 text-on-surface dark:text-slate-200 text-xs font-semibold shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700 transition-all border border-slate-200 dark:border-slate-700" type="button">
-                <span class="material-symbols-outlined text-[16px]">visibility</span>
+                <svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-eye"></use></svg>
                 <span>Preview</span>
               </button>
               <button type="button" id="imagesShareBtn" class="btn btn-secondary btn-share-pdf hidden inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white dark:bg-slate-800 text-on-surface dark:text-slate-200 text-xs font-semibold shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700 transition-all border border-slate-200 dark:border-slate-700" title="Share PDF via WhatsApp, Gmail, Slack, AirDrop">
-                <span class="material-symbols-outlined text-[16px]">share</span>
+                <svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-share-2"></use></svg>
                 <span>Share</span>
               </button>
               <button type="button" id="imagesSendToCompressBtn" class="btn btn-secondary btn-flow-jump inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white dark:bg-slate-800 text-on-surface dark:text-slate-200 text-xs font-semibold shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700 transition-all border border-slate-200 dark:border-slate-700" title="Compress this PDF to reduce file size">
-                <span class="material-symbols-outlined text-[16px]">compress</span>
+                <svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-minimize-2"></use></svg>
                 <span>Compress PDF</span>
               </button>
             </div>
@@ -1884,17 +1863,16 @@
       <!-- ============================================== -->
       <!-- TAB 7: PDF TO IMAGES VIEW                      -->
       <!-- ============================================== -->
-      <div id="pdfToImagesTabView" class="tab-view hidden">
+      <div id="pdfToImagesTabView" class="tab-view hidden" role="tabpanel" aria-labelledby="tabPdfToImagesBtn">
         <!-- Dropzone Section -->
         <section id="pdfToImagesDropzoneSection" class="dropzone-section mb-6">
           <div id="pdfToImagesDropzone" class="dropzone" tabindex="0" role="button" aria-label="Select a PDF to Convert to Images or browse from your device">
             <!-- Ambient subtle Sky Blue Glow Backdrop -->
-            <div class="dropzone-ambient-orb blur-3xl pointer-events-none"></div>
             <input type="file" id="pdfToImagesFileInput" class="file-input-hidden hidden" accept=".pdf,application/pdf" aria-label="Select PDF document to convert to images">
             <div class="dropzone-content">
               <!-- Floating Upload Orb -->
               <div class="dropzone-icon-box">
-                <span class="material-symbols-outlined text-[32px]">burst_mode</span>
+                <svg width="32" height="32" class="w-8 h-8 shrink-0" aria-hidden="true"><use href="#lucide-images"></use></svg>
               </div>
               <h2 class="dropzone-title">
                 <span class="drop-text-desktop">Select a PDF to Convert to Images</span>
@@ -1928,7 +1906,7 @@
               </div>
             </div>
             <button type="button" id="pdfToImagesChangeFileBtn" class="btn btn-secondary inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-100/80 dark:bg-slate-900/80 hover:bg-slate-200/80 dark:hover:bg-slate-800 text-on-surface dark:text-slate-200 text-xs font-semibold border border-slate-200/80 dark:border-slate-800 transition-colors shrink-0">
-              <span class="material-symbols-outlined text-[16px]">sync</span>
+              <svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-refresh-cw"></use></svg>
               <span>Change File</span>
             </button>
           </div>
@@ -1937,7 +1915,7 @@
           <div class="options-card w-full bg-surface-container-lowest/80 dark:bg-[#131b2e]/80 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm mb-4">
             <div class="options-card-header mb-4 pb-3 border-b border-slate-200/80 dark:border-slate-800">
               <h3 class="options-title text-sm font-bold text-on-surface dark:text-white flex items-center gap-2">
-                <span class="material-symbols-outlined text-[18px] text-sky-500">collections</span>
+                <svg width="18" height="18" class="w-5 h-5 shrink-0 text-sky-500" aria-hidden="true"><use href="#lucide-images"></use></svg>
                 Select Image Format
               </h3>
               <span class="options-subtitle text-xs text-slate-muted dark:text-slate-400">Choose between lightweight JPEG or crystal-clear lossless PNG</span>
@@ -1970,7 +1948,7 @@
           <div class="options-card w-full bg-surface-container-lowest/80 dark:bg-[#131b2e]/80 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm mb-4">
             <div class="options-card-header mb-4 pb-3 border-b border-slate-200/80 dark:border-slate-800">
               <h3 class="options-title text-sm font-bold text-on-surface dark:text-white flex items-center gap-2">
-                <span class="material-symbols-outlined text-[18px] text-sky-500">high_density</span>
+                <svg width="18" height="18" class="w-5 h-5 shrink-0 text-sky-500" aria-hidden="true"><use href="#lucide-high-density"></use></svg>
                 Select Resolution &amp; DPI
               </h3>
               <span class="options-subtitle text-xs text-slate-muted dark:text-slate-400">Configure rendering scale and pixel density for your needs</span>
@@ -2034,7 +2012,7 @@
               <div class="output-filename-group flex flex-col gap-1.5">
                 <label for="pdfToImagesOutputPrefix" class="filename-label text-xs text-slate-muted dark:text-slate-400 font-semibold">Image Prefix:</label>
                 <div class="filename-input-wrapper flex items-center bg-slate-100/80 dark:bg-slate-900/80 rounded-xl overflow-hidden border border-slate-200/80 dark:border-slate-800 focus-within:ring-2 focus-within:ring-sky-500 transition-all">
-                  <span class="material-symbols-outlined text-slate-muted dark:text-slate-400 text-[18px] pl-3">description</span>
+                  <span class="pl-3 flex items-center shrink-0"><svg width="18" height="18" class="w-5 h-5 shrink-0 text-slate-muted dark:text-slate-400" aria-hidden="true"><use href="#lucide-file-text"></use></svg></span>
                   <input type="text" id="pdfToImagesOutputPrefix" class="input-text bg-transparent px-2.5 py-2 text-sm text-on-surface dark:text-white font-semibold focus:outline-none w-48" placeholder="page" value="page">
                   <span class="file-extension bg-slate-200/70 dark:bg-slate-800 px-3 py-2 text-xs text-on-surface-variant dark:text-slate-300 font-mono font-bold">_[1...N]</span>
                 </div>
@@ -2043,7 +2021,7 @@
 
             <div class="merge-button-wrapper flex items-center justify-end shrink-0">
               <button type="button" id="pdfToImagesExecuteBtn" class="btn btn-primary btn-lg btn-shimmer w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-full bg-gradient-to-r from-sky-600 to-sky-700 hover:from-sky-500 hover:to-sky-600 text-white text-sm font-bold shadow-lg shadow-sky-500/25 hover:shadow-sky-500/40 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200">
-                <span class="material-symbols-outlined text-[20px]">burst_mode</span>
+                <svg width="20" height="20" class="w-5 h-5 shrink-0" aria-hidden="true"><use href="#lucide-images"></use></svg>
                 <span>Convert to Images</span>
                 <span class="shortcut-badge px-2 py-0.5 rounded-md bg-white/20 text-white text-[11px] ml-1 font-mono tracking-tight font-medium">⌘↵</span>
               </button>
@@ -2069,7 +2047,7 @@
             <div class="flex items-center justify-between w-full flex-wrap gap-4">
               <div class="flex items-center gap-3">
                 <div class="result-icon w-10 h-10 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
-                  <span class="material-symbols-outlined text-[24px]">task_alt</span>
+                  <svg width="24" height="24" class="w-6 h-6 shrink-0" aria-hidden="true"><use href="#lucide-check-circle"></use></svg>
                 </div>
                 <div class="result-details">
                   <h3 class="result-title text-sm font-bold text-emerald-800 dark:text-emerald-300">Conversion Complete!</h3>
@@ -2078,15 +2056,15 @@
               </div>
               <div class="result-actions flex items-center gap-2 flex-wrap">
                 <button type="button" id="pdfToImagesDownloadZipBtn" class="btn btn-success inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-emerald-600 text-white text-xs font-semibold shadow hover:bg-emerald-700 transition-all">
-                  <span class="material-symbols-outlined text-[16px]">folder_zip</span>
+                  <svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-folder-zip"></use></svg>
                   <span>📦 Download All as ZIP</span>
                 </button>
                 <button type="button" id="pdfToImagesShareBtn" class="btn btn-secondary btn-share-pdf hidden inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white dark:bg-slate-800 text-on-surface dark:text-slate-200 text-xs font-semibold shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700 transition-all border border-slate-200 dark:border-slate-700" title="Share images via WhatsApp, Slack, Gmail, AirDrop">
-                  <span class="material-symbols-outlined text-[16px]">share</span>
+                  <svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-share-2"></use></svg>
                   <span>Share All</span>
                 </button>
                 <button type="button" id="pdfToImagesResetBtn" class="btn btn-secondary inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white dark:bg-slate-800 text-on-surface dark:text-slate-200 text-xs font-semibold shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700 transition-all border border-slate-200 dark:border-slate-700">
-                  <span class="material-symbols-outlined text-[16px]">refresh</span>
+                  <svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-refresh-cw"></use></svg>
                   <span>Convert Another PDF</span>
                 </button>
               </div>
@@ -2103,15 +2081,14 @@
       <!-- ============================================== -->
       <!-- TAB 8: SPLIT PDF VIEW                          -->
       <!-- ============================================== -->
-      <div id="splitTabView" class="tab-view hidden">
+      <div id="splitTabView" class="tab-view hidden" role="tabpanel" aria-labelledby="tabSplitBtn">
         <!-- Split Upload Drop Zone -->
         <section id="splitDropzoneSection" class="dropzone-section mb-6">
           <div id="splitDropzone" class="dropzone" tabindex="0" role="button" aria-label="Drop your PDF here or browse to split">
-            <div class="dropzone-ambient-orb blur-3xl pointer-events-none" style="background: radial-gradient(circle, rgba(234, 88, 12, 0.22) 0%, rgba(249, 115, 22, 0.08) 50%, transparent 70%);"></div>
             <input type="file" id="splitFileInput" accept=".pdf,application/pdf" class="file-input-hidden hidden" aria-label="Select PDF file to split">
             <div class="dropzone-content">
               <div class="dropzone-icon-box" style="background: rgba(234, 88, 12, 0.12); color: #ea580c;">
-                <span class="material-symbols-outlined text-[32px]">call_split</span>
+                <svg width="32" height="32" class="w-8 h-8 shrink-0" aria-hidden="true"><use href="#lucide-split"></use></svg>
               </div>
               <h2 class="dropzone-title">
                 <span class="drop-text-desktop">Upload PDF to Split or Extract</span>
@@ -2144,7 +2121,7 @@
               </div>
             </div>
             <button type="button" id="splitChangeFileBtn" class="btn btn-secondary inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-100/80 dark:bg-slate-900/80 hover:bg-slate-200/80 dark:hover:bg-slate-800 text-on-surface dark:text-slate-200 text-xs font-semibold border border-slate-200/80 dark:border-slate-800 transition-colors shrink-0">
-              <span class="material-symbols-outlined text-[16px]">sync</span>
+              <svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-refresh-cw"></use></svg>
               <span>Change File</span>
             </button>
           </div>
@@ -2153,7 +2130,7 @@
           <div class="options-card w-full bg-surface-container-lowest/80 dark:bg-[#131b2e]/80 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm mb-4">
             <div class="options-card-header mb-4 pb-3 border-b border-slate-200/80 dark:border-slate-800">
               <h3 class="options-title text-sm font-bold text-on-surface dark:text-white flex items-center gap-2">
-                <span class="material-symbols-outlined text-[18px] text-orange-500">alt_route</span>
+                <svg width="18" height="18" class="w-5 h-5 shrink-0 text-orange-500" aria-hidden="true"><use href="#lucide-split"></use></svg>
                 Choose Splitting Method
               </h3>
               <span class="options-subtitle text-xs text-slate-muted dark:text-slate-400">Select how you want to divide or extract pages from this document</span>
@@ -2226,7 +2203,7 @@
               <div class="output-filename-group flex flex-col gap-1.5">
                 <label for="splitOutputPrefix" class="filename-label text-xs text-slate-muted dark:text-slate-400 font-semibold">Output Filename / Prefix:</label>
                 <div class="filename-input-wrapper flex items-center bg-slate-100/80 dark:bg-slate-900/80 rounded-xl overflow-hidden border border-slate-200/80 dark:border-slate-800 focus-within:ring-2 focus-within:ring-orange-500 transition-all">
-                  <span class="material-symbols-outlined text-slate-muted dark:text-slate-400 text-[18px] pl-3">description</span>
+                  <span class="pl-3 flex items-center shrink-0"><svg width="18" height="18" class="w-5 h-5 shrink-0 text-slate-muted dark:text-slate-400" aria-hidden="true"><use href="#lucide-file-text"></use></svg></span>
                   <input type="text" id="splitOutputPrefix" class="input-text bg-transparent px-2.5 py-2 text-sm text-on-surface dark:text-white font-semibold focus:outline-none w-52" placeholder="document_split" value="document_split">
                   <span class="file-extension bg-slate-200/70 dark:bg-slate-800 px-3 py-2 text-xs text-on-surface-variant dark:text-slate-300 font-mono font-bold">.pdf / .zip</span>
                 </div>
@@ -2235,7 +2212,7 @@
 
             <div class="merge-button-wrapper flex items-center justify-end shrink-0">
               <button id="executeSplitBtn" class="btn btn-primary btn-lg btn-shimmer w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-full bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white text-sm font-bold shadow-lg shadow-orange-500/25 hover:shadow-orange-500/40 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200" type="button">
-                <span class="material-symbols-outlined text-[20px]">content_copy</span>
+                <svg width="20" height="20" class="w-5 h-5 shrink-0" aria-hidden="true"><use href="#lucide-copy"></use></svg>
                 <span>Extract Pages</span>
                 <span class="shortcut-badge px-2 py-0.5 rounded-md bg-white/20 text-white text-[11px] ml-1 font-mono tracking-tight font-medium">⌘↵</span>
               </button>
@@ -2260,7 +2237,7 @@
           <div id="splitResultCard" class="result-card hidden w-full bg-emerald-tint dark:bg-emerald-950/20 rounded-xl p-5 shadow-sm border border-emerald-200 dark:border-emerald-800/50 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-6">
             <div class="flex items-center gap-3">
               <div class="result-icon w-10 h-10 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
-                <span class="material-symbols-outlined text-[24px]">task_alt</span>
+                <svg width="24" height="24" class="w-6 h-6 shrink-0" aria-hidden="true"><use href="#lucide-check-circle"></use></svg>
               </div>
               <div class="result-details">
                 <h3 class="result-title text-sm font-bold text-emerald-800 dark:text-emerald-300">Splitting Complete!</h3>
@@ -2269,19 +2246,19 @@
             </div>
             <div class="result-actions flex items-center gap-2 flex-wrap">
               <a id="splitDownloadBtn" class="btn btn-success inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-emerald-600 text-white text-xs font-semibold shadow hover:bg-emerald-700 transition-all" download="document_split.pdf">
-                <span class="material-symbols-outlined text-[16px]">download</span>
+                <svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-download"></use></svg>
                 <span>Download</span>
               </a>
               <button id="splitPreviewBtn" class="btn btn-secondary inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white dark:bg-slate-800 text-on-surface dark:text-slate-200 text-xs font-semibold shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700 transition-all border border-slate-200 dark:border-slate-700" type="button">
-                <span class="material-symbols-outlined text-[16px]">visibility</span>
+                <svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-eye"></use></svg>
                 <span>Preview</span>
               </button>
               <button type="button" id="splitShareBtn" class="btn btn-secondary btn-share-pdf hidden inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white dark:bg-slate-800 text-on-surface dark:text-slate-200 text-xs font-semibold shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700 transition-all border border-slate-200 dark:border-slate-700" title="Share via WhatsApp, Slack, Gmail, AirDrop">
-                <span class="material-symbols-outlined text-[16px]">share</span>
+                <svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-share-2"></use></svg>
                 <span>Share</span>
               </button>
               <button type="button" id="splitSendToCompressBtn" class="btn btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-slate-100/80 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-xs font-semibold text-on-surface dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 transition-colors" title="Send output to Compress PDF tool">
-                <span class="material-symbols-outlined text-[15px] text-amber-500">compress</span>
+                <svg width="15" height="15" class="w-4 h-4 shrink-0 text-amber-500" aria-hidden="true"><use href="#lucide-minimize-2"></use></svg>
                 <span>Compress</span>
               </button>
             </div>
@@ -2302,8 +2279,8 @@
         </div>
       </div>
       <div class="pwa-install-actions flex items-center gap-2">
-        <button id="pwaInstallBtn" class="btn btn-primary btn-sm px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold shadow hover:bg-indigo-700 transition-all">Install</button>
-        <button id="pwaDismissBtn" class="btn-pwa-dismiss text-slate-muted dark:text-slate-400 hover:text-on-surface dark:hover:text-white p-1 text-lg" aria-label="Dismiss banner">&times;</button>
+        <button type="button" id="pwaInstallBtn" class="btn btn-primary btn-sm px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold shadow hover:bg-indigo-700 transition-all">Install</button>
+        <button type="button" id="pwaDismissBtn" class="btn-pwa-dismiss text-slate-muted dark:text-slate-400 hover:text-on-surface dark:hover:text-white p-1 text-lg" aria-label="Dismiss banner">&times;</button>
       </div>
     </div>
 
@@ -2434,59 +2411,7 @@
 
 
   <!-- Main Orchestrator & Bootloader (Tool tabs, SortableJS, PDF-Lib & PDF.js lazy-loaded on demand) -->
-  <script type="module" src="assets/js/app.js?v=47"></script>
-  <script>
-    // Register Service Worker for fast browser caching & offline access
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').then((reg) => {
-          reg.update().catch(() => {});
-        }).catch(() => {});
-      });
-
-      // Prevent first-time visitors from experiencing an abrupt auto-refresh:
-      // Only reload if the page was ALREADY controlled by an older service worker (an upgrade).
-      const hadController = Boolean(navigator.serviceWorker.controller);
-      let refreshing = false;
-      navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (hadController && !refreshing) {
-          refreshing = true;
-          window.location.reload();
-        }
-      });
-    }
-  </script>
-
-    <!-- Command Palette Modal (Ctrl+K) -->
-  <div id="commandPaletteModal" class="fixed inset-0 z-50 flex items-start justify-center pt-12 sm:pt-20 px-3 sm:px-4 bg-black/60 hidden" role="dialog" aria-modal="true" aria-labelledby="cmdPaletteTitle">
-    <div class="cmd-palette-card w-full max-w-xl overflow-hidden rounded-2xl shadow-2xl transition-all" role="combobox" aria-expanded="true" aria-haspopup="listbox">
-      <!-- Search Header -->
-      <div class="cmd-palette-header flex items-center px-4 py-3.5 border-b border-slate-200/60 dark:border-white/10 gap-3">
-        <svg class="w-5 h-5 text-slate-400 dark:text-slate-500 shrink-0" aria-hidden="true"><use href="#lucide-search"></use></svg>
-        <input id="cmdPaletteInput" type="text" autocomplete="off" spellcheck="false" placeholder="Type a command or search tools (e.g. merge, compress, dark)..." class="cmd-palette-input w-full bg-transparent text-sm sm:text-base outline-none text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500" aria-autocomplete="list" aria-controls="cmdPaletteList">
-        <div class="flex items-center gap-1.5 shrink-0">
-          <kbd class="cmd-kbd">Esc</kbd>
-          <button type="button" id="closeCmdPaletteBtn" class="text-slate-400 hover:text-slate-600 dark:hover:text-white p-1 rounded-lg" aria-label="Close command palette">
-            <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-x"></use></svg>
-          </button>
-        </div>
-      </div>
-
-      <!-- Quick Hint Bar -->
-      <div class="px-4 py-1.5 bg-slate-50/75 dark:bg-white/[0.02] border-b border-slate-100 dark:border-white/5 flex items-center justify-between text-[11px] text-slate-400 dark:text-slate-500">
-        <span id="cmdPaletteCount">14 commands available</span>
-        <div class="hidden sm:flex items-center gap-2">
-          <span>Navigate <kbd class="cmd-kbd-sm">↑</kbd> <kbd class="cmd-kbd-sm">↓</kbd></span>
-          <span>Select <kbd class="cmd-kbd-sm">↵</kbd></span>
-        </div>
-      </div>
-
-      <!-- Command List -->
-      <div id="cmdPaletteList" class="cmd-palette-list max-h-[380px] overflow-y-auto p-2" role="listbox" aria-label="Available commands">
-        <!-- Rendered dynamically -->
-      </div>
-    </div>
-  </div>
+  <script type="module" src="assets/js/app.js?v=48"></script>
 
   <!-- Thumbnail Fullscreen Lightbox & Interactive Zoom Modal -->
   <div id="thumbnailLightboxModal" class="fixed inset-0 z-50 flex flex-col items-center justify-between p-3 sm:p-6 bg-slate-950/85 hidden transition-all select-none" role="dialog" aria-modal="true" aria-label="Page preview lightbox">
@@ -2541,11 +2466,11 @@
   <!-- Home Universal Smart Router Modal -->
   <div id="homeUniversalModal" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 hidden" role="dialog" aria-modal="true" aria-labelledby="homeModalTitle">
     <div class="universal-modal-card bottom-sheet-content">
-      <div class="bottom-sheet-grab-handle sm:hidden" onclick="document.getElementById('closeHomeModalBtn') ? document.getElementById('closeHomeModalBtn').click() : null"></div>
+      <div class="bottom-sheet-grab-handle sm:hidden"></div>
       <div class="flex items-start justify-between gap-3 mb-4">
         <div class="flex items-center gap-3">
           <div class="w-10 h-10 rounded-xl bg-primary-container text-white flex items-center justify-center shrink-0 shadow-sm">
-            <span class="material-symbols-outlined text-[24px]">picture_as_pdf</span>
+            <svg width="24" height="24" class="w-6 h-6 shrink-0" aria-hidden="true"><use href="#lucide-file-text"></use></svg>
           </div>
           <div>
             <h3 id="homeModalTitle" class="text-base font-bold text-on-surface dark:text-white">Choose a Tool for this PDF</h3>
@@ -2557,7 +2482,7 @@
           </div>
         </div>
         <button type="button" id="closeHomeModalBtn" class="text-slate-muted dark:text-slate-400 hover:text-on-surface dark:hover:text-white p-1 rounded-lg" aria-label="Close dialog">
-          <span class="material-symbols-outlined text-[20px]">close</span>
+          <svg width="20" height="20" class="w-5 h-5 shrink-0" aria-hidden="true"><use href="#lucide-x"></use></svg>
         </button>
       </div>
 
@@ -2565,7 +2490,7 @@
 
       <div class="home-modal-actions">
         <button type="button" id="homeActionCompress" class="home-modal-btn">
-          <span class="material-symbols-outlined text-[20px] text-emerald-500">compress</span>
+          <svg width="20" height="20" class="w-5 h-5 shrink-0 text-emerald-500" aria-hidden="true"><use href="#lucide-minimize-2"></use></svg>
           <div>
             <strong class="block text-xs font-semibold">Compress PDF</strong>
             <span class="block text-[11px] text-slate-muted font-normal">Shrink file size</span>
@@ -2573,7 +2498,7 @@
         </button>
 
         <button type="button" id="homeActionRemove" class="home-modal-btn">
-          <span class="material-symbols-outlined text-[20px] text-rose-500">content_cut</span>
+          <svg width="20" height="20" class="w-5 h-5 shrink-0 text-rose-500" aria-hidden="true"><use href="#lucide-scissors"></use></svg>
           <div>
             <strong class="block text-xs font-semibold">Remove &amp; Rotate</strong>
             <span class="block text-[11px] text-slate-muted font-normal">Delete or rotate pages</span>
@@ -2581,7 +2506,7 @@
         </button>
 
         <button type="button" id="homeActionSplit" class="home-modal-btn">
-          <span class="material-symbols-outlined text-[20px] text-orange-500">call_split</span>
+          <svg width="20" height="20" class="w-5 h-5 shrink-0 text-orange-500" aria-hidden="true"><use href="#lucide-split"></use></svg>
           <div>
             <strong class="block text-xs font-semibold">Split PDF</strong>
             <span class="block text-[11px] text-slate-muted font-normal">Extract ranges or pages</span>
@@ -2589,7 +2514,7 @@
         </button>
 
         <button type="button" id="homeActionMerge" class="home-modal-btn">
-          <span class="material-symbols-outlined text-[20px] text-indigo-500">merge</span>
+          <svg width="20" height="20" class="w-5 h-5 shrink-0 text-indigo-500" aria-hidden="true"><use href="#lucide-merge"></use></svg>
           <div>
             <strong class="block text-xs font-semibold">Merge PDFs</strong>
             <span class="block text-[11px] text-slate-muted font-normal">Add more files to merge</span>
@@ -2597,7 +2522,7 @@
         </button>
 
         <button type="button" id="homeActionPdfToImages" class="home-modal-btn">
-          <span class="material-symbols-outlined text-[20px] text-sky-500">photo_library</span>
+          <svg width="20" height="20" class="w-5 h-5 shrink-0 text-sky-500" aria-hidden="true"><use href="#lucide-file-image"></use></svg>
           <div>
             <strong class="block text-xs font-semibold">PDF to Images</strong>
             <span class="block text-[11px] text-slate-muted font-normal">Export pages to JPG/PNG</span>
@@ -2605,7 +2530,7 @@
         </button>
 
         <button type="button" id="homeActionInvert" class="home-modal-btn">
-          <span class="material-symbols-outlined text-[20px] text-purple-500">invert_colors</span>
+          <svg width="20" height="20" class="w-5 h-5 shrink-0 text-purple-500" aria-hidden="true"><use href="#lucide-sun-moon"></use></svg>
           <div>
             <strong class="block text-xs font-semibold">Invert Colors</strong>
             <span class="block text-[11px] text-slate-muted font-normal">Save printer ink</span>
@@ -2613,7 +2538,7 @@
         </button>
 
         <button type="button" id="homeActionSlides" class="home-modal-btn">
-          <span class="material-symbols-outlined text-[20px] text-blue-500">view_agenda</span>
+          <svg width="20" height="20" class="w-5 h-5 shrink-0 text-blue-500" aria-hidden="true"><use href="#lucide-layers"></use></svg>
           <div>
             <strong class="block text-xs font-semibold">Slides to A4</strong>
             <span class="block text-[11px] text-slate-muted font-normal">Print handouts with notes</span>
@@ -2626,7 +2551,7 @@
   <!-- Universal Document Share Modal -->
   <div id="appShareModal" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 hidden" role="dialog" aria-modal="true" aria-labelledby="shareModalTitle">
     <div class="w-full sm:max-w-md bg-surface-container-lowest dark:bg-[#131b2e] border-t sm:border border-slate-border dark:border-slate-800 rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden p-6 relative bottom-sheet-content">
-      <div class="bottom-sheet-grab-handle sm:hidden" onclick="document.getElementById('closeShareModalBtn') ? document.getElementById('closeShareModalBtn').click() : null"></div>
+      <div class="bottom-sheet-grab-handle sm:hidden"></div>
       
       <!-- Modal Header -->
       <div class="flex items-start justify-between gap-3 mb-4">
@@ -2673,7 +2598,7 @@
             <svg class="w-4 h-4 text-indigo-500 shrink-0" aria-hidden="true"><use href="#lucide-copy"></use></svg>
             <span>Copy App Link</span>
           </div>
-          <span class="material-symbols-outlined text-[16px] text-slate-400">arrow_forward</span>
+          <svg width="16" height="16" class="w-4 h-4 shrink-0 text-slate-400" aria-hidden="true"><use href="#lucide-arrow-right"></use></svg>
         </button>
 
         <!-- Social Share Grid -->
@@ -2699,7 +2624,7 @@
 
         <!-- Optional Native OS Share Sheet Fallback -->
         <button type="button" id="shareModalNativeBtn" class="w-full flex items-center justify-center gap-2 p-2.5 rounded-xl text-xs font-medium text-slate-muted dark:text-slate-400 hover:text-on-surface dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/50 transition-colors">
-          <span class="material-symbols-outlined text-[16px]">devices</span>
+          <svg width="16" height="16" class="w-4 h-4 shrink-0" aria-hidden="true"><use href="#lucide-devices"></use></svg>
           <span>More Device Options (AirDrop, Nearby Share)</span>
         </button>
       </div>
@@ -2721,11 +2646,11 @@
   <!-- PWA Install Instructions Modal -->
   <div id="pwaInstallModal" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 hidden" role="dialog" aria-modal="true" aria-labelledby="installModalTitle">
       <div class="w-full sm:max-w-md bg-surface-container-lowest dark:bg-[#131b2e] border-t sm:border border-slate-border dark:border-slate-800 rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden p-6 bottom-sheet-content">
-        <div class="bottom-sheet-grab-handle sm:hidden" onclick="document.getElementById('closeInstallModalBtn') ? document.getElementById('closeInstallModalBtn').click() : null"></div>
+        <div class="bottom-sheet-grab-handle sm:hidden"></div>
         <div class="flex items-start justify-between gap-3 mb-4">
           <div class="flex items-center gap-3">
             <div class="w-10 h-10 rounded-xl bg-primary-container text-white flex items-center justify-center shrink-0 shadow-sm">
-              <span class="material-symbols-outlined text-[24px]">download_for_offline</span>
+              <svg width="24" height="24" class="w-6 h-6 shrink-0" aria-hidden="true"><use href="#lucide-download"></use></svg>
             </div>
             <div>
               <h3 id="installModalTitle" class="text-base font-bold text-on-surface dark:text-white">Install PDF Tools App</h3>
@@ -2733,7 +2658,7 @@
             </div>
           </div>
           <button type="button" id="closeInstallModalBtn" class="text-slate-muted dark:text-slate-400 hover:text-on-surface dark:hover:text-white p-1 rounded-lg" aria-label="Close dialog">
-            <span class="material-symbols-outlined text-[20px]">close</span>
+            <svg width="20" height="20" class="w-5 h-5 shrink-0" aria-hidden="true"><use href="#lucide-x"></use></svg>
           </button>
         </div>
 
@@ -2775,7 +2700,7 @@
       <div class="bottom-sheet-grab-handle sm:hidden" id="closeSafetyWarningBar"></div>
       <div class="flex items-start gap-3 mb-3">
         <div class="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 border border-amber-200 dark:border-amber-800/50">
-          <span class="material-symbols-outlined text-[22px]">warning</span>
+          <svg width="22" height="22" class="w-6 h-6 shrink-0" aria-hidden="true"><use href="#lucide-warning"></use></svg>
         </div>
         <div class="min-w-0 flex-1">
           <h3 id="safetyWarningTitle" class="text-base font-bold text-on-surface dark:text-white">Large PDF on Mobile Detected</h3>
@@ -2804,17 +2729,6 @@
   <!-- Flat Toast Notification Container -->
   <div id='toastContainer' role='region' aria-label='Notifications'></div>
 
-  <!-- Cloudflare Web Analytics (Production Only - Prevents Localhost CORS Preflight Failures) -->
-  <script>
-    if (!['localhost', '127.0.0.1'].includes(window.location.hostname)) {
-      const s = document.createElement('script');
-      s.defer = true;
-      s.src = 'https://static.cloudflareinsights.com/beacon.min.js';
-      s.setAttribute('data-cf-beacon', '{"token": "0ffab1040573429cadd41caeceb23db9"}');
-      document.body.appendChild(s);
-    }
-  </script>
-  <!-- End Cloudflare Web Analytics -->
 <canvas id="confettiCanvas" class="fixed inset-0 pointer-events-none z-[9999]"></canvas>
 </body>
 </html>

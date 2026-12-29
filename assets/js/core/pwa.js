@@ -128,11 +128,14 @@ export function initPWAInstallBanner() {
     });
   }
 
-  // Close modal on Escape key
+  // Close modal on Escape key only when install modal is open
   if (typeof window !== 'undefined') {
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        closeInstallModal();
+        const activeModal = document.getElementById('pwaInstallModal') || installModal;
+        if (activeModal && !activeModal.classList.contains('hidden')) {
+          closeInstallModal();
+        }
       }
     });
   }

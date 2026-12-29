@@ -10,7 +10,8 @@ import {
   formatBytes,
   isPasswordProtectedError,
   handleSharePdf,
-  trackToolUsage
+  trackToolUsage,
+  showToast
 } from '../core/utils.js';
 import { isValidPdfFile } from '../core/validators.js';
 import { ensureAllPdfEngines, ensurePdfJsLoaded } from '../core/engine-loader.js';
@@ -21,6 +22,8 @@ import {
   yieldToMainThread,
   promptMobileJobSafety
 } from '../core/device-profile.js';
+
+let compressProgressHideTimer = null;
 
 function safeDestroyPdfProxy(doc) {
   if (doc && typeof doc.destroy === 'function') {
@@ -98,7 +101,7 @@ export async function handleCompressFileSelected(file) {
     if (elements.compressOriginalSize) elements.compressOriginalSize.textContent = formatBytes(file.size);
 
     const baseName = file.name.replace(/\.[^/.]+$/, '');
-    if (elements.compressOutputFilename) elements.compressOutputFilename.value = `${baseName}_compressed.pdf`;
+    if (elements.compressOutputFilename) elements.compressOutputFilename.value = `${baseName}_compressed`;
 
     if (elements.compressDropzone && elements.compressDropzone.parentElement) {
       elements.compressDropzone.parentElement.classList.add('hidden');
@@ -187,8 +190,6 @@ export function updateCompressHintAndPresetUI() {
       elements.compressHintText.innerHTML = '💎 <strong>Lossless Mode Active:</strong> Compresses internal syntax &amp; dictionary cross-references without modifying any image pixels. Ideal for official, legal, and vector documents.';
     } else if (compressState.preset === 'recommended') {
       elements.compressHintText.innerHTML = '🎯 <strong>Visually Lossless Active:</strong> Resamples oversized scans &amp; images to ~180 DPI with high-fidelity encoding. 100% sharp text with 60%–80% size savings!';
-    } else if (compressState.preset === 'balanced') {
-      elements.compressHintText.innerHTML = '📄 <strong>Balanced Web Mode Active:</strong> Standard ~140 DPI optimization. Ideal balance between sharpness and compact file size for web, Slack, or archives.';
     } else if (compressState.preset === 'extreme') {
       elements.compressHintText.innerHTML = '📧 <strong>Maximum Compression Active:</strong> Heavy ~100 DPI compression for fitting within strict email limits (<25MB) and portal file caps.';
     }
@@ -214,6 +215,7 @@ export async function renderCompressComparisonPreview() {
 
   let page = null;
   let offCanvas = null;
+  let awaitingAsyncPreviewDraw = false;
   try {
     await ensurePdfJsLoaded().catch(() => {});
     if (!compressState.pdfDoc) {
@@ -250,19 +252,12 @@ export async function renderCompressComparisonPreview() {
         if (elements.compressPreviewBadgeText) elements.compressPreviewBadgeText.textContent = 'Lossless Stream (100% Bit-Exact)';
       } else {
         const profile = getDeviceProfile();
-        let simScale = 1.8;
-        let simQuality = 0.80;
-        let badgeLabel = 'Visually Lossless (~180 DPI)';
+        let simScale = compressState.preset === 'extreme' ? 1.0 : 1.8;
+        const simQuality = compressState.preset === 'extreme' ? 0.52 : 0.80;
+        const badgeLabel = compressState.preset === 'extreme'
+          ? 'Email Optimized (~100 DPI)'
+          : 'Visually Lossless (~180 DPI)';
 
-        if (compressState.preset === 'balanced') {
-          simScale = 1.4;
-          simQuality = 0.68;
-          badgeLabel = 'Balanced (~140 DPI)';
-        } else if (compressState.preset === 'extreme') {
-          simScale = 1.0;
-          simQuality = 0.52;
-          badgeLabel = 'Email Optimized (~100 DPI)';
-        }
         if (simScale > profile.maxCompressScale) {
           simScale = profile.maxCompressScale;
         }
@@ -287,6 +282,7 @@ export async function renderCompressComparisonPreview() {
         offCanvas = null;
 
         if (blob) {
+          awaitingAsyncPreviewDraw = true;
           const objUrl = URL.createObjectURL(blob);
           const img = new Image();
           img.onload = () => {
@@ -297,8 +293,15 @@ export async function renderCompressComparisonPreview() {
             prevCtx.drawImage(img, 0, 0, elements.compressPreviewCanvas.width, elements.compressPreviewCanvas.height);
             if (elements.compressPreviewBadgeText) elements.compressPreviewBadgeText.textContent = badgeLabel;
             if (elements.compressPreviewSpinner) elements.compressPreviewSpinner.classList.add('hidden');
+            window.COMPRESS_PREVIEW_READY = true;
           };
-          img.onerror = () => URL.revokeObjectURL(objUrl);
+          img.onerror = () => {
+            URL.revokeObjectURL(objUrl);
+            if (currentRenderId === compressState.activeRenderId) {
+              if (elements.compressPreviewSpinner) elements.compressPreviewSpinner.classList.add('hidden');
+              window.COMPRESS_PREVIEW_READY = true;
+            }
+          };
           img.src = objUrl;
         }
       }
@@ -317,8 +320,10 @@ export async function renderCompressComparisonPreview() {
     }
     if (currentRenderId === compressState.activeRenderId) {
       if (elements.compressOriginalSpinner) elements.compressOriginalSpinner.classList.add('hidden');
-      if (elements.compressPreviewSpinner) elements.compressPreviewSpinner.classList.add('hidden');
-      window.COMPRESS_PREVIEW_READY = true;
+      if (!awaitingAsyncPreviewDraw) {
+        if (elements.compressPreviewSpinner) elements.compressPreviewSpinner.classList.add('hidden');
+        window.COMPRESS_PREVIEW_READY = true;
+      }
     }
   }
 }
@@ -331,6 +336,12 @@ export async function executeCompressPDF() {
     return;
   }
 
+  if (compressProgressHideTimer) {
+    clearTimeout(compressProgressHideTimer);
+    compressProgressHideTimer = null;
+  }
+  elements.executeCompressBtn.disabled = true;
+
   let allowUncappedScale = false;
   if (compressState.preset !== 'lossless') {
     const profile = getDeviceProfile();
@@ -339,14 +350,16 @@ export async function executeCompressPDF() {
       pageCount: compressState.totalPages,
       safeCapLabel: `Max ${profile.maxCompressScale}x Scale + Page Cleanup`
     });
-    if (safetyChoice === 'cancel') return;
+    if (safetyChoice === 'cancel') {
+      elements.executeCompressBtn.disabled = false;
+      return;
+    }
     allowUncappedScale = safetyChoice === 'uncapped';
   }
 
   // Reclaim any open preview doc & canvas before starting full document compression
   releaseCompressMemory();
 
-  elements.executeCompressBtn.disabled = true;
   compressState.isCancelled = false;
   if (elements.compressProgressContainer) elements.compressProgressContainer.classList.remove('hidden');
   if (elements.compressResultCard) elements.compressResultCard.classList.add('hidden');
@@ -376,16 +389,8 @@ export async function executeCompressPDF() {
       });
     } else {
       const profile = getDeviceProfile();
-      let scaleMultiplier = 1.8;
-      let jpegQuality = 0.80;
-
-      if (compressState.preset === 'balanced') {
-        scaleMultiplier = 1.4;
-        jpegQuality = 0.68;
-      } else if (compressState.preset === 'extreme') {
-        scaleMultiplier = 1.0;
-        jpegQuality = 0.52;
-      }
+      let scaleMultiplier = compressState.preset === 'extreme' ? 1.0 : 1.8;
+      const jpegQuality = compressState.preset === 'extreme' ? 0.52 : 0.80;
 
       if (!allowUncappedScale && scaleMultiplier > profile.maxCompressScale) {
         scaleMultiplier = profile.maxCompressScale;
@@ -495,11 +500,21 @@ export async function executeCompressPDF() {
 
     if (compressState.isCancelled) throw new Error('OPERATION_CANCELLED');
 
+    const origBytes = compressState.file.size;
+    let finalBytes = outPdfBytes;
+    const rawCompBytes = outPdfBytes.length;
+    const rawSavedBytes = origBytes - rawCompBytes;
+    const keptOriginal = rawSavedBytes <= 0;
+
+    if (keptOriginal && compressState.arrayBuffer) {
+      finalBytes = new Uint8Array(compressState.arrayBuffer.slice(0));
+    }
+
     if (compressState.outputUrl) {
       URL.revokeObjectURL(compressState.outputUrl);
     }
 
-    compressState.outputBlob = new Blob([outPdfBytes], { type: 'application/pdf' });
+    compressState.outputBlob = new Blob([finalBytes], { type: 'application/pdf' });
     compressState.outputUrl = URL.createObjectURL(compressState.outputBlob);
 
     setCompressProgress(100, 'Complete!');
@@ -513,8 +528,7 @@ export async function executeCompressPDF() {
       elements.compressDownloadBtn.download = rawFilename;
     }
 
-    const origBytes = compressState.file.size;
-    const compBytes = outPdfBytes.length;
+    const compBytes = finalBytes.length;
     const savedBytes = origBytes - compBytes;
     const pctSaved = origBytes > 0 ? Math.round(((origBytes - compBytes) / origBytes) * 1000) / 10 : 0;
 
@@ -526,10 +540,14 @@ export async function executeCompressPDF() {
         elements.statPercentSaved.textContent = `-${pctSaved}% (${formatBytes(savedBytes)} saved)`;
         elements.statPercentSaved.parentElement.classList.add('stat-highlight');
         elements.compressResultSummary.textContent = `Successfully compressed ${compressState.totalPages} pages, saving ${formatBytes(savedBytes)} (${pctSaved}% reduction)!`;
-      } else {
-        elements.statPercentSaved.textContent = 'Fully Optimized';
+      } else if (compressState.preset === 'lossless') {
+        elements.statPercentSaved.textContent = 'Already Optimal';
         elements.statPercentSaved.parentElement.classList.remove('stat-highlight');
-        elements.compressResultSummary.textContent = `Document is already packed with optimal streams (${formatBytes(compBytes)}).`;
+        elements.compressResultSummary.textContent = `Document is already packed with optimal streams; kept original PDF (${formatBytes(origBytes)}).`;
+      } else {
+        elements.statPercentSaved.textContent = '0% (Original Kept)';
+        elements.statPercentSaved.parentElement.classList.remove('stat-highlight');
+        elements.compressResultSummary.textContent = `Re-encoding would not reduce size further (PDF is already tightly compressed). Kept original file (${formatBytes(origBytes)}).`;
       }
     }
 
@@ -553,8 +571,9 @@ export async function executeCompressPDF() {
     offCanvas.height = 0;
     compressState.isCancelled = false;
     if (elements.executeCompressBtn) elements.executeCompressBtn.disabled = false;
-    setTimeout(() => {
+    compressProgressHideTimer = setTimeout(() => {
       if (elements.compressProgressContainer) elements.compressProgressContainer.classList.add('hidden');
+      compressProgressHideTimer = null;
     }, 800);
   }
 }

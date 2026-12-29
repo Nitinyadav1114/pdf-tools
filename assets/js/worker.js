@@ -122,6 +122,9 @@ self.onmessage = async function (e) {
       } = payload || {};
 
       if (typeof OffscreenCanvas === 'undefined') {
+        if (bitmap && typeof bitmap.close === 'function') {
+          try { bitmap.close(); } catch (e) {}
+        }
         self.postMessage({ id, success: false, fallback: true, error: 'OffscreenCanvas unsupported in worker' });
         return;
       }

@@ -9,11 +9,15 @@ import {
   formatBytes,
   isPasswordProtectedError,
   handleSharePdf,
-  trackToolUsage
+  trackToolUsage,
+  showToast
 } from '../core/utils.js';
 import { isValidPdfFile } from '../core/validators.js';
 import { ensureAllPdfEngines, ensurePdfLibLoaded } from '../core/engine-loader.js';
 import { getPdfDocumentOptions, safeCleanupPdfPage, yieldToMainThread } from '../core/device-profile.js';
+
+let slidesLoadToken = 0;
+let slidesProgressHideTimer = null;
 
 export const MARGIN_CONFIG = {
   narrow: {
@@ -58,6 +62,7 @@ export async function handleSlidesFileSelected(file) {
     return;
   }
 
+  const token = ++slidesLoadToken;
   if (slidesState.pdfDoc) {
     slidesState.pdfDoc.destroy().catch(() => {});
     slidesState.pdfDoc = null;
@@ -77,13 +82,17 @@ export async function handleSlidesFileSelected(file) {
   if (elements.slidesWorkspace) elements.slidesWorkspace.classList.remove('hidden');
 
   try {
-    slidesState.arrayBuffer = await file.arrayBuffer();
+    const buf = await file.arrayBuffer();
+    if (token !== slidesLoadToken) return;
+    slidesState.arrayBuffer = buf;
 
     await ensureAllPdfEngines().catch(() => {});
+    if (token !== slidesLoadToken) return;
     if (!window.PDFLib) {
       throw new Error('PDF-Lib engine could not be loaded.');
     }
     const srcDoc = await PDFLib.PDFDocument.load(slidesState.arrayBuffer, { ignoreEncryption: true });
+    if (token !== slidesLoadToken) return;
     slidesState.totalSlides = srcDoc.getPageCount();
 
     if (slidesState.totalSlides === 0) {
@@ -102,10 +111,15 @@ export async function handleSlidesFileSelected(file) {
         getPdfDocumentOptions(new Uint8Array(slidesState.arrayBuffer.slice(0)))
       ).promise
         .then(async (doc) => {
+          if (token !== slidesLoadToken) {
+            doc.destroy().catch(() => {});
+            return;
+          }
           slidesState.pdfDoc = doc;
           try {
             const maxThumbs = Math.min(6, slidesState.totalSlides);
             for (let s = 1; s <= maxThumbs; s++) {
+              if (token !== slidesLoadToken) return;
               let page = null;
               try {
                 page = await doc.getPage(s);
@@ -115,7 +129,9 @@ export async function handleSlidesFileSelected(file) {
                 canvas.height = viewport.height;
                 const ctx = canvas.getContext('2d');
                 await page.render({ canvasContext: ctx, viewport }).promise;
-                slidesState.previewThumbnails[s] = canvas.toDataURL('image/jpeg', 0.8);
+                if (token === slidesLoadToken) {
+                  slidesState.previewThumbnails[s] = canvas.toDataURL('image/jpeg', 0.8);
+                }
                 canvas.width = 0;
                 canvas.height = 0;
               } catch (err) {
@@ -125,7 +141,9 @@ export async function handleSlidesFileSelected(file) {
               }
               await yieldToMainThread();
             }
-            renderA4SheetPreview();
+            if (token === slidesLoadToken) {
+              renderA4SheetPreview();
+            }
           } finally {
             doc.destroy().catch(() => {});
             if (slidesState.pdfDoc === doc) slidesState.pdfDoc = null;
@@ -153,6 +171,7 @@ export function releaseSlidesMemory() {
 }
 
 export function resetSlidesWorkspace() {
+  slidesLoadToken++;
   releaseSlidesMemory();
   slidesState.file = null;
   slidesState.arrayBuffer = null;
@@ -179,6 +198,12 @@ export function getSlidesPerPageCount() {
 export function updateSlidesCalculation() {
   const slidesPerPage = getSlidesPerPageCount();
   const total = slidesState.totalSlides;
+  if (elements.executeSlidesBtn) {
+    const labelSpan = elements.executeSlidesBtn.querySelector('span:not(.shortcut-badge)');
+    if (labelSpan) {
+      labelSpan.textContent = `Generate ${slidesPerPage}-Slide A4 PDF`;
+    }
+  }
   if (total === 0) return;
 
   const totalA4Pages = Math.ceil(total / slidesPerPage);
@@ -262,34 +287,32 @@ export function renderA4SheetPreview() {
     grid.className = 'mockup-grid-4';
     const gridGap = margin === 'minimal' ? '6px' : (margin === 'narrow' ? '8px' : (margin === 'normal' ? '12px' : '10px'));
     grid.style.gap = gridGap;
+    const frag = document.createDocumentFragment();
     for (let s = 1; s <= 4; s++) {
       const thumbUrl = slidesState.previewThumbnails[s];
-      const content = thumbUrl
-        ? `<img src="${thumbUrl}" class="mockup-slide-canvas" alt="Slide ${s}">`
-        : `<span>Slide ${s}</span>`;
-      grid.innerHTML += `
-        <div class="mockup-slide-box" style="border: ${slidesState.slideBorder ? '1.5px solid #cbd5e1' : 'none'};">
-          ${content}
-        </div>
-      `;
+      const box = document.createElement('div');
+      box.className = 'mockup-slide-box';
+      box.style.border = slidesState.slideBorder ? '1.5px solid #cbd5e1' : 'none';
+      box.innerHTML = thumbUrl ? `<img src="${thumbUrl}" class="mockup-slide-canvas" alt="Slide ${s}">` : `<span>Slide ${s}</span>`;
+      frag.appendChild(box);
     }
+    grid.appendChild(frag);
     elements.a4SheetPreview.appendChild(grid);
   } else if (layout === '6-grid') {
     const grid = document.createElement('div');
     grid.className = 'mockup-grid-6';
     const gridGap = margin === 'minimal' ? '4px' : (margin === 'narrow' ? '5px' : (margin === 'normal' ? '8px' : '6px'));
     grid.style.gap = gridGap;
+    const frag = document.createDocumentFragment();
     for (let s = 1; s <= 6; s++) {
       const thumbUrl = slidesState.previewThumbnails[s];
-      const content = thumbUrl
-        ? `<img src="${thumbUrl}" class="mockup-slide-canvas" alt="Slide ${s}">`
-        : `<span>Slide ${s}</span>`;
-      grid.innerHTML += `
-        <div class="mockup-slide-box" style="border: ${slidesState.slideBorder ? '1.5px solid #cbd5e1' : 'none'};">
-          ${content}
-        </div>
-      `;
+      const box = document.createElement('div');
+      box.className = 'mockup-slide-box';
+      box.style.border = slidesState.slideBorder ? '1.5px solid #cbd5e1' : 'none';
+      box.innerHTML = thumbUrl ? `<img src="${thumbUrl}" class="mockup-slide-canvas" alt="Slide ${s}">` : `<span>Slide ${s}</span>`;
+      frag.appendChild(box);
     }
+    grid.appendChild(frag);
     elements.a4SheetPreview.appendChild(grid);
   }
 }
@@ -307,6 +330,10 @@ export async function executeGenerateSlidesA4() {
     return;
   }
 
+  if (slidesProgressHideTimer) {
+    clearTimeout(slidesProgressHideTimer);
+    slidesProgressHideTimer = null;
+  }
   elements.executeSlidesBtn.disabled = true;
   slidesState.isCancelled = false;
   if (elements.slidesProgressContainer) elements.slidesProgressContainer.classList.remove('hidden');
@@ -316,7 +343,7 @@ export async function executeGenerateSlidesA4() {
   try {
     if (slidesState.isCancelled) throw new Error('OPERATION_CANCELLED');
 
-    const { PDFDocument, PageSizes, rgb, StandardFonts } = window.PDFLib;
+    const { PDFDocument, PageSizes, rgb, StandardFonts, degrees } = window.PDFLib;
     const A4_WIDTH = 595.28;
     const A4_HEIGHT = 841.89;
 
@@ -335,16 +362,55 @@ export async function executeGenerateSlidesA4() {
     const marginCfg = MARGIN_CONFIG[margin] || MARGIN_CONFIG.narrow;
 
     async function embedSlideSafely(slidePage) {
+      let rot = 0;
       try {
         if (!slidePage.node.Contents()) {
           slidePage.drawText(' ', { x: 0, y: 0, size: 1 });
         }
-        const rot = (slidePage.getRotation ? slidePage.getRotation().angle : 0) % 360;
-        if (rot !== 0 && slidePage.setRotation && window.PDFLib.degrees) {
-          slidePage.setRotation(window.PDFLib.degrees(0));
-        }
+        rot = ((slidePage.getRotation ? slidePage.getRotation().angle : 0) % 360 + 360) % 360;
       } catch (_) {}
-      return await outDoc.embedPage(slidePage);
+      const embedded = await outDoc.embedPage(slidePage);
+      const swap = rot === 90 || rot === 270;
+      return {
+        embedded,
+        rot,
+        dispW: swap ? embedded.height : embedded.width,
+        dispH: swap ? embedded.width : embedded.height,
+      };
+    }
+
+    function drawSlideItem(a4Page, item, drawX, drawY, drawW, drawH, labelText, labelOffset, labelSize) {
+      const { embedded, rot } = item;
+      if (rot === 90 && degrees) {
+        a4Page.drawPage(embedded, { x: drawX, y: drawY + drawH, width: drawH, height: drawW, rotate: degrees(-90) });
+      } else if (rot === 180 && degrees) {
+        a4Page.drawPage(embedded, { x: drawX + drawW, y: drawY + drawH, width: drawW, height: drawH, rotate: degrees(180) });
+      } else if (rot === 270 && degrees) {
+        a4Page.drawPage(embedded, { x: drawX + drawW, y: drawY, width: drawH, height: drawW, rotate: degrees(90) });
+      } else {
+        a4Page.drawPage(embedded, { x: drawX, y: drawY, width: drawW, height: drawH });
+      }
+
+      if (slidesState.slideBorder) {
+        a4Page.drawRectangle({
+          x: drawX,
+          y: drawY,
+          width: drawW,
+          height: drawH,
+          borderColor: rgb(0.8, 0.82, 0.86),
+          borderWidth: 0.75,
+        });
+      }
+
+      if (slidesState.slideNumbers && labelText) {
+        a4Page.drawText(labelText, {
+          x: drawX + 2,
+          y: drawY - labelOffset,
+          size: labelSize,
+          font,
+          color: rgb(0.45, 0.45, 0.45),
+        });
+      }
     }
 
     for (let pageIdx = 0; pageIdx < totalA4Pages; pageIdx++) {
@@ -355,56 +421,35 @@ export async function executeGenerateSlidesA4() {
       const a4Page = outDoc.addPage(PageSizes.A4);
       const startSlideIdx = pageIdx * slidesPerPage;
       const endSlideIdx = Math.min(startSlideIdx + slidesPerPage, totalSlides);
+      const layout = slidesState.layout;
 
-      if (slidesState.layout === '3-centered') {
-        const topMargin = marginCfg.topMargin;
+      if (layout === '3-centered' || layout === '2-centered') {
+        const isTwo = layout === '2-centered';
+        const topMargin = isTwo ? marginCfg.topMargin * 1.2 : marginCfg.topMargin;
         const sideMargin = marginCfg.sideMargin;
-        const gap = marginCfg.gap;
-        const availableHeight = A4_HEIGHT - 2 * topMargin - 2 * gap;
-        const slotHeight = availableHeight / 3;
+        const gap = isTwo ? marginCfg.gap * 1.5 : marginCfg.gap;
+        const rows = isTwo ? 2 : 3;
+        const availableHeight = A4_HEIGHT - 2 * topMargin - (rows - 1) * gap;
+        const slotHeight = availableHeight / rows;
         const slotWidth = A4_WIDTH - 2 * sideMargin;
+        const numPad = slidesState.slideNumbers ? (isTwo ? 18 : 16) : (isTwo ? 6 : 4);
 
         for (let s = startSlideIdx; s < endSlideIdx; s++) {
           const slotInPage = s - startSlideIdx;
-          const embedded = await embedSlideSafely(srcDoc.getPage(s));
-          const origW = embedded.width;
-          const origH = embedded.height;
-
-          const maxDrawH = slotHeight - (slidesState.slideNumbers ? 16 : 4);
-          const scale = Math.min(slotWidth / origW, maxDrawH / origH);
-          const drawW = origW * scale;
-          const drawH = origH * scale;
+          const item = await embedSlideSafely(srcDoc.getPage(s));
+          const maxDrawH = slotHeight - numPad;
+          const scale = Math.min(slotWidth / item.dispW, maxDrawH / item.dispH);
+          const drawW = item.dispW * scale;
+          const drawH = item.dispH * scale;
 
           const drawX = (A4_WIDTH - drawW) / 2;
           const slotTopY = A4_HEIGHT - topMargin - slotInPage * (slotHeight + gap);
           const slotBottomY = slotTopY - slotHeight;
-          const drawY = slotBottomY + (maxDrawH - drawH) / 2 + (slidesState.slideNumbers ? 16 : 2);
+          const drawY = slotBottomY + (maxDrawH - drawH) / 2 + (slidesState.slideNumbers ? numPad : 2);
 
-          a4Page.drawPage(embedded, { x: drawX, y: drawY, width: drawW, height: drawH });
-
-          if (slidesState.slideBorder) {
-            a4Page.drawRectangle({
-              x: drawX,
-              y: drawY,
-              width: drawW,
-              height: drawH,
-              borderColor: rgb(0.8, 0.82, 0.86),
-              borderWidth: 0.75,
-            });
-          }
-
-          if (slidesState.slideNumbers) {
-            const label = `Slide ${s + 1} of ${totalSlides}`;
-            a4Page.drawText(label, {
-              x: drawX + 2,
-              y: drawY - 11,
-              size: 8,
-              font,
-              color: rgb(0.45, 0.45, 0.45),
-            });
-          }
+          drawSlideItem(a4Page, item, drawX, drawY, drawW, drawH, `Slide ${s + 1} of ${totalSlides}`, isTwo ? 12 : 11, isTwo ? 9 : 8);
         }
-      } else if (slidesState.layout === '3-notes') {
+      } else if (layout === '3-notes') {
         const topMargin = marginCfg.topMargin;
         const sideMargin = marginCfg.sideMargin;
         const gap = marginCfg.gap;
@@ -416,42 +461,18 @@ export async function executeGenerateSlidesA4() {
 
         for (let s = startSlideIdx; s < endSlideIdx; s++) {
           const slotInPage = s - startSlideIdx;
-          const embedded = await embedSlideSafely(srcDoc.getPage(s));
-          const origW = embedded.width;
-          const origH = embedded.height;
-
+          const item = await embedSlideSafely(srcDoc.getPage(s));
           const maxDrawH = slotHeight - (slidesState.slideNumbers ? 16 : 4);
-          const scale = Math.min(slideSlotWidth / origW, maxDrawH / origH);
-          const drawW = origW * scale;
-          const drawH = origH * scale;
+          const scale = Math.min(slideSlotWidth / item.dispW, maxDrawH / item.dispH);
+          const drawW = item.dispW * scale;
+          const drawH = item.dispH * scale;
 
           const drawX = sideMargin + (slideSlotWidth - drawW) / 2;
           const slotTopY = A4_HEIGHT - topMargin - slotInPage * (slotHeight + gap);
           const slotBottomY = slotTopY - slotHeight;
           const drawY = slotBottomY + (maxDrawH - drawH) / 2 + (slidesState.slideNumbers ? 16 : 2);
 
-          a4Page.drawPage(embedded, { x: drawX, y: drawY, width: drawW, height: drawH });
-
-          if (slidesState.slideBorder) {
-            a4Page.drawRectangle({
-              x: drawX,
-              y: drawY,
-              width: drawW,
-              height: drawH,
-              borderColor: rgb(0.8, 0.82, 0.86),
-              borderWidth: 0.75,
-            });
-          }
-
-          if (slidesState.slideNumbers) {
-            a4Page.drawText(`Slide ${s + 1} of ${totalSlides}`, {
-              x: drawX + 2,
-              y: drawY - 11,
-              size: 8,
-              font,
-              color: rgb(0.45, 0.45, 0.45),
-            });
-          }
+          drawSlideItem(a4Page, item, drawX, drawY, drawW, drawH, `Slide ${s + 1} of ${totalSlides}`, 11, 8);
 
           const lineCount = 5;
           const lineSpacing = drawH / (lineCount + 1);
@@ -465,150 +486,33 @@ export async function executeGenerateSlidesA4() {
             });
           }
         }
-      } else if (slidesState.layout === '2-centered') {
-        const topMargin = marginCfg.topMargin * 1.2;
-        const sideMargin = marginCfg.sideMargin;
-        const gap = marginCfg.gap * 1.5;
-        const availableHeight = A4_HEIGHT - 2 * topMargin - gap;
-        const slotHeight = availableHeight / 2;
-        const slotWidth = A4_WIDTH - 2 * sideMargin;
-
-        for (let s = startSlideIdx; s < endSlideIdx; s++) {
-          const slotInPage = s - startSlideIdx;
-          const embedded = await embedSlideSafely(srcDoc.getPage(s));
-          const origW = embedded.width;
-          const origH = embedded.height;
-
-          const maxDrawH = slotHeight - (slidesState.slideNumbers ? 18 : 6);
-          const scale = Math.min(slotWidth / origW, maxDrawH / origH);
-          const drawW = origW * scale;
-          const drawH = origH * scale;
-
-          const drawX = (A4_WIDTH - drawW) / 2;
-          const slotTopY = A4_HEIGHT - topMargin - slotInPage * (slotHeight + gap);
-          const slotBottomY = slotTopY - slotHeight;
-          const drawY = slotBottomY + (maxDrawH - drawH) / 2 + (slidesState.slideNumbers ? 18 : 2);
-
-          a4Page.drawPage(embedded, { x: drawX, y: drawY, width: drawW, height: drawH });
-
-          if (slidesState.slideBorder) {
-            a4Page.drawRectangle({
-              x: drawX,
-              y: drawY,
-              width: drawW,
-              height: drawH,
-              borderColor: rgb(0.8, 0.82, 0.86),
-              borderWidth: 0.75,
-            });
-          }
-
-          if (slidesState.slideNumbers) {
-            a4Page.drawText(`Slide ${s + 1} of ${totalSlides}`, {
-              x: drawX + 2,
-              y: drawY - 12,
-              size: 9,
-              font,
-              color: rgb(0.45, 0.45, 0.45),
-            });
-          }
-        }
-      } else if (slidesState.layout === '4-grid') {
+      } else if (layout === '4-grid' || layout === '6-grid') {
+        const isSix = layout === '6-grid';
+        const rows = isSix ? 3 : 2;
         const topMargin = marginCfg.topMargin;
         const sideMargin = marginCfg.sideMargin;
         const gap = marginCfg.gap;
         const colW = (A4_WIDTH - 2 * sideMargin - gap) / 2;
-        const rowH = (A4_HEIGHT - 2 * topMargin - gap) / 2;
+        const rowH = (A4_HEIGHT - 2 * topMargin - (rows - 1) * gap) / rows;
+        const numPad = slidesState.slideNumbers ? (isSix ? 15 : 16) : 4;
 
         for (let s = startSlideIdx; s < endSlideIdx; s++) {
           const slotInPage = s - startSlideIdx;
           const col = slotInPage % 2;
           const row = Math.floor(slotInPage / 2);
-          const embedded = await embedSlideSafely(srcDoc.getPage(s));
-          const origW = embedded.width;
-          const origH = embedded.height;
-
-          const maxDrawH = rowH - (slidesState.slideNumbers ? 18 : 6);
-          const scale = Math.min(colW / origW, maxDrawH / origH);
-          const drawW = origW * scale;
-          const drawH = origH * scale;
+          const item = await embedSlideSafely(srcDoc.getPage(s));
+          const maxDrawH = rowH - numPad;
+          const scale = Math.min(colW / item.dispW, maxDrawH / item.dispH);
+          const drawW = item.dispW * scale;
+          const drawH = item.dispH * scale;
 
           const slotLeftX = sideMargin + col * (colW + gap);
           const drawX = slotLeftX + (colW - drawW) / 2;
           const slotTopY = A4_HEIGHT - topMargin - row * (rowH + gap);
           const slotBottomY = slotTopY - rowH;
-          const drawY = slotBottomY + (maxDrawH - drawH) / 2 + (slidesState.slideNumbers ? 16 : 2);
+          const drawY = slotBottomY + (maxDrawH - drawH) / 2 + (slidesState.slideNumbers ? (isSix ? 13 : 14) : 2);
 
-          a4Page.drawPage(embedded, { x: drawX, y: drawY, width: drawW, height: drawH });
-
-          if (slidesState.slideBorder) {
-            a4Page.drawRectangle({
-              x: drawX,
-              y: drawY,
-              width: drawW,
-              height: drawH,
-              borderColor: rgb(0.8, 0.82, 0.86),
-              borderWidth: 0.75,
-            });
-          }
-
-          if (slidesState.slideNumbers) {
-            a4Page.drawText(`Slide ${s + 1}`, {
-              x: drawX + 2,
-              y: drawY - 10,
-              size: 8,
-              font,
-              color: rgb(0.45, 0.45, 0.45),
-            });
-          }
-        }
-      } else if (slidesState.layout === '6-grid') {
-        const topMargin = marginCfg.topMargin;
-        const sideMargin = marginCfg.sideMargin;
-        const gap = marginCfg.gap;
-        const colW = (A4_WIDTH - 2 * sideMargin - gap) / 2;
-        const rowH = (A4_HEIGHT - 2 * topMargin - 2 * gap) / 3;
-
-        for (let s = startSlideIdx; s < endSlideIdx; s++) {
-          const slotInPage = s - startSlideIdx;
-          const col = slotInPage % 2;
-          const row = Math.floor(slotInPage / 2);
-          const embedded = await embedSlideSafely(srcDoc.getPage(s));
-          const origW = embedded.width;
-          const origH = embedded.height;
-
-          const maxDrawH = rowH - (slidesState.slideNumbers ? 15 : 4);
-          const scale = Math.min(colW / origW, maxDrawH / origH);
-          const drawW = origW * scale;
-          const drawH = origH * scale;
-
-          const slotLeftX = sideMargin + col * (colW + gap);
-          const drawX = slotLeftX + (colW - drawW) / 2;
-          const slotTopY = A4_HEIGHT - topMargin - row * (rowH + gap);
-          const slotBottomY = slotTopY - rowH;
-          const drawY = slotBottomY + (maxDrawH - drawH) / 2 + (slidesState.slideNumbers ? 13 : 2);
-
-          a4Page.drawPage(embedded, { x: drawX, y: drawY, width: drawW, height: drawH });
-
-          if (slidesState.slideBorder) {
-            a4Page.drawRectangle({
-              x: drawX,
-              y: drawY,
-              width: drawW,
-              height: drawH,
-              borderColor: rgb(0.8, 0.82, 0.86),
-              borderWidth: 0.75,
-            });
-          }
-
-          if (slidesState.slideNumbers) {
-            a4Page.drawText(`Slide ${s + 1}`, {
-              x: drawX + 2,
-              y: drawY - 9,
-              size: 7.5,
-              font,
-              color: rgb(0.45, 0.45, 0.45),
-            });
-          }
+          drawSlideItem(a4Page, item, drawX, drawY, drawW, drawH, `Slide ${s + 1}`, isSix ? 9 : 10, isSix ? 7.5 : 8);
         }
       }
       await yieldToMainThread();
@@ -656,8 +560,9 @@ export async function executeGenerateSlidesA4() {
   } finally {
     slidesState.isCancelled = false;
     if (elements.executeSlidesBtn) elements.executeSlidesBtn.disabled = false;
-    setTimeout(() => {
+    slidesProgressHideTimer = setTimeout(() => {
       if (elements.slidesProgressContainer) elements.slidesProgressContainer.classList.add('hidden');
+      slidesProgressHideTimer = null;
     }, 800);
   }
 }
